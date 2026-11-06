@@ -15,6 +15,5 @@ Reported by the first site review, then checked in the repo. Several items were 
 
 Progress on `UX_IMPLEMENTATION_PROMPTS.md`:
 - Done: 0, 1 (verified; label fix), 2, 3, 4, 5A, 6 (directory already had search, working "+N more", live tab counts; added a "Post what you need" button to the empty state), 7 and 8 (FAQ quick links and a Delivery riders section from facts in the code; open questions in `docs/FAQ_OPEN_QUESTIONS.md`), 9 (business menu in 4 groups), 10 (plans in 3 groups, upgrade button; billing wording was already honest).
-- Not done: 5 (public homepage tidy: hide empty sections, move the sponsor banner), 11 (full wording pass), 12 (Lighthouse and browser walkthroughs). The Delivery page "how it works" and a slim setup checklist on `/my/listings` are also still open.
-
-Tooling note: `npm test`, `npm run build` and a full `npm run lint` could not be run in this environment (Windows-built `node_modules` lack the Linux test binding; lint timed out). `tsc --noEmit` passes, ESLint passes on the changed files, and en/fil message keys match (2304 each). Run `npm run lint`, `npm test` and `npm run build` on your own computer before merging.
+- Also done: 5 (sponsor banner moved below the main content; "Buyers are looking for" hidden when empty), the Delivery "how it works" strip, the setup checklist on `/my/listings`, and a small Filipino wording pass for the menus (11).
+- Not done: a full wording read-through of every page, and 12 (Lighthouse and browser walkthroughs), which need the app running on your computer (this environment only has the Windows build tools, so `next build` and `npm test` cannot run here).

@@ -48,8 +48,6 @@ async function HomeContent() {
         <HeroSearch popular={popular} />
       </section>
 
-      <FlameAdSlot slot="HOME_AFTER_HERO" className="-mt-4" />
-
       {/* ── 2. Welcome strip with the trust shortcuts ── */}
       <section aria-label={t("home.welcome")} className="-mt-4 flex flex-col gap-3 rounded-2xl border border-border bg-white px-5 py-4 md:flex-row md:items-center md:justify-between">
         <p className="text-lg font-extrabold text-brand-dark">{t("home.welcome")}</p>
@@ -180,6 +178,8 @@ async function HomeContent() {
         </div>
       </section>
 
+      {requests.length > 0 && (
+        <>
       {/* ── Buyers are looking for: the newest open requests, so sellers find customers ── */}
       <section aria-labelledby="looking-h" className="space-y-3">
         <div className="flex flex-wrap items-end justify-between gap-2">
@@ -200,6 +200,8 @@ async function HomeContent() {
           <p className="rounded-2xl bg-muted p-5 text-center text-sm text-muted-foreground">{t("rq.home_empty")}</p>
         )}
       </section>
+        </>
+      )}
 
       {/* ── Featured members: sellers, employers, applicants, buyers ── */}
       <FeaturedMembers
@@ -266,6 +268,9 @@ async function HomeContent() {
           </div>
         ))}
       </section>
+
+      {/* Sponsored: below the main content so it never competes with search and the three main actions */}
+      <FlameAdSlot slot="HOME_AFTER_HERO" />
 
       {/* ── 7. Why us ── */}
       <section className="grid gap-3 md:grid-cols-3" aria-label={t("home.why")}>

@@ -9,7 +9,7 @@
   "common.next": "Susunod",
   "common.prev": "Nakaraan",
   "nav.home": "Home",
-  "nav.saved": "Saved",
+  "nav.saved": "Mga naka-save",
   "nav.sell": "Magbenta",
   "nav.messages": "Mensahe",
   "nav.account": "Account",
@@ -1747,7 +1747,7 @@
   "auth.password_weak": "Gumamit ng hindi bababa sa 8 character na may letra at numero.",
   "auth.already_registered": "May account na ang email na ito. Pindutin ang \"May account ka na? Mag-log in\".",
   "auth.bad_email": "Mukhang mali ang email address. Pakisuri ito.",
-  "nav.updates": "Updates",
+  "nav.updates": "Balita",
   "admin.tab.badges": "Badges at featured",
   "job.about_employer": "Tungkol sa employer",
   "friend.add": "Add Friend",
@@ -2325,5 +2325,14 @@
   "faq.short_rider": "Paano gumagana ang mga rider?",
   "plan.group_free": "Magsimula nang libre",
   "plan.group_grow": "Palaguin ang tindahan",
-  "plan.group_biz": "Patakbuhin ang negosyo"
+  "plan.group_biz": "Patakbuhin ang negosyo",
+  "dl.how_title": "Paano ito gumagana",
+  "dl.how_cust_title": "May ipapa-deliver?",
+  "dl.how_cust_1": "Pindutin ang \"Mag-book ng rider\" at ilagay ang detalye ng parcel.",
+  "dl.how_cust_2": "Magpapadala ng singil ang mga rider. Ikaw ang pipili kung sino.",
+  "dl.how_cust_3": "Tiyaking tugma ang plate number sa booking mo, saka pag-usapan kung sino ang magbabayad ng fee.",
+  "dl.how_rider_title": "Gusto mong mag-deliver?",
+  "dl.how_rider_1": "Mag-register gamit ang lisensya, OR/CR at plate mo.",
+  "dl.how_rider_2": "Ica-check ng team ang papeles mo at ibibigay ang Verified rider badge.",
+  "dl.how_rider_3": "Tumanggap ng delivery jobs mula sa sellers at buyers malapit sa iyo."
 }

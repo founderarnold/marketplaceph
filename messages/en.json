@@ -2325,5 +2325,14 @@
   "faq.short_rider": "How do delivery riders work?",
   "plan.group_free": "Start free",
   "plan.group_grow": "Grow your store",
-  "plan.group_biz": "Run a business"
+  "plan.group_biz": "Run a business",
+  "dl.how_title": "How it works",
+  "dl.how_cust_title": "Need something delivered?",
+  "dl.how_cust_1": "Tap \"Book a rider\" and fill in the parcel details.",
+  "dl.how_cust_2": "Riders send their fee. You choose who to hire.",
+  "dl.how_cust_3": "Check the plate number matches your booking, then agree on who pays the fee.",
+  "dl.how_rider_title": "Want to deliver?",
+  "dl.how_rider_1": "Register with your license, OR/CR and plate.",
+  "dl.how_rider_2": "The team checks your papers and gives you the Verified rider badge.",
+  "dl.how_rider_3": "Get delivery jobs from sellers and buyers near you."
 }
