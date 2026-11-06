@@ -2322,5 +2322,8 @@
   "faq.short_buy": "How do I buy safely?",
   "faq.short_sell": "How do I sell and get verified?",
   "faq.short_check": "How do I check a seller?",
-  "faq.short_rider": "How do delivery riders work?"
+  "faq.short_rider": "How do delivery riders work?",
+  "plan.group_free": "Start free",
+  "plan.group_grow": "Grow your store",
+  "plan.group_biz": "Run a business"
 }
