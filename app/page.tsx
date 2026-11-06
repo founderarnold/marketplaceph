@@ -17,6 +17,7 @@ import { imageUrl } from "@/lib/images";
 import { getT } from "@/lib/i18n/server";
 import { createClient } from "@/lib/supabase/server";
 import { FlameAdSlot } from "@/components/ads/flame-ad-slot";
+import { BusinessHome, parseFeed } from "@/components/home/business-home";
 
 // Soft tile backgrounds for the category cards, cycled so neighbouring tiles differ.
 const TINTS = ["bg-brand-soft text-brand", "bg-accent-soft text-accent-strong", "bg-success-soft text-success", "bg-[#f3e8ff] text-[#6d28d9]"];
@@ -286,10 +287,20 @@ async function HomeContent() {
   );
 }
 
-export default function Home() {
+export default function Home(props: PageProps<"/">) {
   return (
     <Suspense fallback={<PageSkeleton />}>
-      <HomeContent />
+      <HomeGate searchParams={props.searchParams} />
     </Suspense>
   );
+}
+
+/** Signed-in members get the Business Home; visitors keep the public homepage above. */
+async function HomeGate({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
+  const supabase = await createClient();
+  const { data: auth } = await supabase.auth.getClaims();
+  const userId = auth?.claims?.sub as string | undefined;
+  if (!userId) return <HomeContent />;
+  const sp = await searchParams;
+  return <BusinessHome userId={userId} feed={parseFeed(Array.isArray(sp.feed) ? sp.feed[0] : sp.feed)} />;
 }
