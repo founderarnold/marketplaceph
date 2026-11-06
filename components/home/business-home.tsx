@@ -7,6 +7,7 @@ import { Suspense } from "react";
 import { FlameAdSlot } from "@/components/ads/flame-ad-slot";
 import { SetupChecklist } from "@/components/business/setup-checklist";
 import { JOB_CARD_SELECT, JobCard, type JobCardData } from "@/components/jobs/job-card";
+import { RoleOnboarding } from "@/components/home/role-onboarding";
 import { ListingGrid } from "@/components/listing/listing-card";
 import { RequestCard } from "@/components/requests/request-card";
 import { UpdateComposer } from "@/components/social/update-composer";
@@ -100,6 +101,7 @@ export async function BusinessHome({ userId, feed }: { userId: string; feed: Bus
       {/* Center: post box, quick actions, feed */}
       <main className="min-w-0 space-y-4" aria-label={t("bh.feed_label")}>
         <h1 className="sr-only">{t("bh.hello")}</h1>
+        {!store && <RoleOnboarding />}
         <section className={cn(card, "p-4")} aria-label={t("bh.prompt")}>
           <p className="mb-3 font-bold text-brand-dark">{t("bh.prompt")}</p>
           <ul className="grid grid-cols-2 gap-2 sm:grid-cols-4">
