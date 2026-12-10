@@ -1,0 +1,58 @@
+begin;
+select plan(1);
+
+do $$ begin
+  if has_table_privilege('authenticated','public.fulfillment_reservations','SELECT')
+     or has_table_privilege('authenticated','public.negosyodepot_integration_inbox','SELECT')
+     or has_table_privilege('authenticated','public.negosyodepot_integration_outbox','SELECT') then
+    raise exception 'browser role can inspect private integration state';
+  end if;
+  if has_function_privilege('authenticated','public.reserve_fulfillment_inventory(uuid,uuid,integer,bigint,text,timestamptz)','EXECUTE') then
+    raise exception 'browser role can reserve authoritative inventory';
+  end if;
+end $$;
+
+insert into auth.users(id,email) values
+  ('a1111111-1111-4111-8111-111111111111','fulfillment-owner@example.invalid');
+insert into public.stores(id,owner_id,slug,name,seller_type) values
+  ('a2111111-1111-4111-8111-111111111111','a1111111-1111-4111-8111-111111111111','synthetic-fulfillment','Synthetic Fulfillment','manufacturer');
+insert into public.listings(id,store_id,kind,title,price_type,price_min,stock_status,quantity_on_hand,status) values
+  ('a3111111-1111-4111-8111-111111111111','a2111111-1111-4111-8111-111111111111','product','Synthetic Inventory Item','fixed',125.00,'in_stock',5,'active');
+
+do $$ declare first_result record; replay_result record; rejected_result record; begin
+  select * into first_result from public.reserve_fulfillment_inventory(
+    'a4111111-1111-4111-8111-111111111111','a3111111-1111-4111-8111-111111111111',4,1,
+    'negosyo-reservation-0001',now()+interval '10 minutes');
+  if first_result.reservation_status <> 'accepted' or first_result.reason_code <> 'reserved' then
+    raise exception 'valid reservation was not accepted';
+  end if;
+
+  select * into replay_result from public.reserve_fulfillment_inventory(
+    'a4111111-1111-4111-8111-111111111111','a3111111-1111-4111-8111-111111111111',4,1,
+    'negosyo-reservation-0001',now()+interval '10 minutes');
+  if replay_result.reservation_status <> 'accepted' then
+    raise exception 'reservation replay was not idempotent';
+  end if;
+
+  select * into rejected_result from public.reserve_fulfillment_inventory(
+    'a5111111-1111-4111-8111-111111111111','a3111111-1111-4111-8111-111111111111',2,2,
+    'negosyo-reservation-0002',now()+interval '10 minutes');
+  if rejected_result.reservation_status <> 'rejected'
+     or rejected_result.reason_code <> 'insufficient_available_quantity' then
+    raise exception 'competing reservation was not rejected';
+  end if;
+
+  if (select quantity_on_hand from public.listings where id='a3111111-1111-4111-8111-111111111111') <> 1 then
+    raise exception 'authoritative quantity was oversold or decremented twice';
+  end if;
+  if (select count(*) from public.inventory_adjustments where listing_id='a3111111-1111-4111-8111-111111111111') <> 1 then
+    raise exception 'inventory adjustment was not exactly once';
+  end if;
+  if (select count(*) from public.negosyodepot_integration_outbox where event_type like 'marketplace.reservation.%') <> 2 then
+    raise exception 'reservation decisions were not queued exactly once';
+  end if;
+end $$;
+
+select pass('fulfillment integration protects private state and prevents oversell');
+select * from finish();
+rollback;

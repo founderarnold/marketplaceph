@@ -34,7 +34,10 @@ export async function proxy(request: NextRequest) {
   // One FLAME PH account: a visitor who isn't signed in here is checked once with flameph.org, which signs them in
   // here if they're signed in there. The cookie stops repeat checks (and stays "off" after they log out).
   if (!signedIn && wantsSsoCheck(request)) {
-    const res = NextResponse.redirect(`https://www.flameph.org/sso/authorize?client=marketplaceph&silent=1&return=${encodeURIComponent(request.nextUrl.href)}`);
+    const start = request.nextUrl.clone();
+    start.pathname = "/auth/flame/start";
+    start.search = `?silent=1&next=${encodeURIComponent(request.nextUrl.pathname + request.nextUrl.search)}`;
+    const res = NextResponse.redirect(start);
     res.cookies.set("flame_sso", "checked", { maxAge: 60 * 60 * 6, path: "/", sameSite: "lax", secure: true, httpOnly: true });
     return res;
   }

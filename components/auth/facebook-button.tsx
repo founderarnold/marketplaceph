@@ -1,6 +1,7 @@
 "use client";
 
 import { useT } from "@/lib/i18n/client";
+import { useRouter } from "next/navigation";
 
 /**
  * Facebook sign-in runs on flameph.org (the FLAME PH account hub, whose Facebook app is approved). The hub signs the
@@ -8,10 +9,10 @@ import { useT } from "@/lib/i18n/client";
  */
 export function FacebookButton({ next, className }: { next: string; className?: string }) {
   const { t } = useT();
+  const router = useRouter();
   function go() {
-    const back = new URL(next, location.origin).toString();
-    const authorize = `/sso/authorize?client=marketplaceph&return=${encodeURIComponent(back)}`;
-    location.assign(`https://www.flameph.org/login?auto=facebook&next=${encodeURIComponent(authorize)}`);
+    const back = new URL(next, location.origin);
+    router.push(`/auth/flame/start?provider=facebook&next=${encodeURIComponent(back.pathname + back.search)}`);
   }
   return (
     <button
