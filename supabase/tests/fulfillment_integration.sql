@@ -4,12 +4,16 @@ select plan(1);
 do $$ begin
   if has_table_privilege('authenticated','public.fulfillment_reservations','SELECT')
      or has_table_privilege('authenticated','public.fulfillment_inventory_adjustments','SELECT')
+     or has_table_privilege('authenticated','public.fulfillment_inventory_releases','SELECT')
      or has_table_privilege('authenticated','public.negosyodepot_integration_inbox','SELECT')
      or has_table_privilege('authenticated','public.negosyodepot_integration_outbox','SELECT') then
     raise exception 'browser role can inspect private integration state';
   end if;
   if has_function_privilege('authenticated','public.reserve_fulfillment_inventory(uuid,uuid,integer,bigint,text,timestamptz)','EXECUTE') then
     raise exception 'browser role can reserve authoritative inventory';
+  end if;
+  if has_function_privilege('authenticated','public.release_fulfillment_inventory(uuid,text,text)','EXECUTE') then
+    raise exception 'browser role can restore authoritative inventory';
   end if;
 end $$;
 
@@ -20,7 +24,8 @@ insert into public.stores(id,owner_id,slug,name,seller_type) values
 insert into public.listings(id,store_id,kind,title,price_type,price_min,stock_status,quantity_on_hand,status) values
   ('a3111111-1111-4111-8111-111111111111','a2111111-1111-4111-8111-111111111111','product','Synthetic Inventory Item','fixed',125.00,'in_stock',5,'active');
 
-do $$ declare first_result record; replay_result record; rejected_result record; missing_result record; begin
+do $$ declare first_result record; replay_result record; rejected_result record; missing_result record;
+  release_result record; release_replay record; second_result record; expiry_result record; begin
   select * into first_result from public.reserve_fulfillment_inventory(
     'a4111111-1111-4111-8111-111111111111','a3111111-1111-4111-8111-111111111111',4,1,
     'negosyo-reservation-0001',now()+interval '10 minutes');
@@ -61,6 +66,32 @@ do $$ declare first_result record; replay_result record; rejected_result record;
   end if;
   if (select count(*) from public.negosyodepot_integration_outbox where event_type like 'marketplace.reservation.%') <> 3 then
     raise exception 'reservation decisions were not queued exactly once';
+  end if;
+
+  select * into release_result from public.release_fulfillment_inventory(
+    'a4111111-1111-4111-8111-111111111111','negosyo-release-0001','released');
+  select * into release_replay from public.release_fulfillment_inventory(
+    'a4111111-1111-4111-8111-111111111111','negosyo-release-0001','released');
+  if release_result.reservation_status <> 'released' or release_result.duplicate
+     or not release_replay.duplicate or
+     (select quantity_on_hand from public.listings where id='a3111111-1111-4111-8111-111111111111') <> 5 then
+    raise exception 'release failed to restore stock exactly once';
+  end if;
+
+  select * into second_result from public.reserve_fulfillment_inventory(
+    'a8111111-1111-4111-8111-111111111111','a3111111-1111-4111-8111-111111111111',2,
+    release_result.inventory_version,'negosyo-reservation-0004',now()+interval '10 minutes');
+  if second_result.reservation_status <> 'accepted' then raise exception 'second reservation was not accepted'; end if;
+  update public.fulfillment_reservations set expires_at=now()-interval '1 second'
+    where id='a8111111-1111-4111-8111-111111111111';
+  select * into expiry_result from public.release_fulfillment_inventory(
+    'a8111111-1111-4111-8111-111111111111','negosyo-expiry-0001','expired');
+  if expiry_result.reservation_status <> 'expired' or
+     (select quantity_on_hand from public.listings where id='a3111111-1111-4111-8111-111111111111') <> 5 or
+     (select count(*) from public.fulfillment_inventory_releases) <> 2 or
+     (select count(*) from public.negosyodepot_integration_outbox where event_type in
+       ('marketplace.reservation.released','marketplace.reservation.expired')) <> 2 then
+    raise exception 'expiry failed to restore stock and queue one decision';
   end if;
 end $$;
 
