@@ -1,9 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { AUTH_COOKIE, LINK_COOKIE, SSO_COOKIE, checkState, hostCookie, hubCall, nonceMatches, signInByEmail, signLink } from "@/lib/flame-sso";
+import { AUTH_COOKIE, LINK_COOKIE, SSO_COOKIE, checkState, hostCookie, hubCall, nonceMatches, signLink } from "@/lib/flame-sso";
+import { linkOrSignInBySubject, type FlameIdentity } from "@/lib/flame-identity";
 import { safeNext } from "@/lib/phone";
 import { createAdminClient, createClient } from "@/lib/supabase/server";
-
-type Who = { sub: string; email: string; name: string | null; nonce: string; iat: number };
 
 /**
  * flameph.org sends visitors back here with a one-time ticket and the `state` this browser started with, or with
@@ -24,21 +23,21 @@ export async function GET(request: NextRequest) {
   let signedIn = false;
   let link: string | null = null;
   if (bound && code) {
-    const who = await hubCall<Who>("/api/sso/token", "sso-token", { code });
+    const who = await hubCall<FlameIdentity>("/api/sso/token", "sso-token", { code });
     if (who?.email && who.sub && nonceMatches(bound.nonce, who.nonce)) {
       const supabase = await createClient();
       const admin = createAdminClient();
-      let current = (await supabase.auth.getUser()).data.user;
-      if (current?.email?.toLowerCase() !== who.email) {
-        if (await signInByEmail(admin, supabase, who.email, who.name ?? undefined)) current = (await supabase.auth.getUser()).data.user;
-        else console.error("auth/flame: could not sign in");
-      }
-      if (current?.email?.toLowerCase() === who.email) {
+      const current = (await supabase.auth.getUser()).data.user;
+      const result = await linkOrSignInBySubject(admin, supabase, who, current);
+      if (result.ok && result.userId) {
         signedIn = true;
         // Remember this member's private FLAME PH code (used to show their badge on their store page).
-        if (current.app_metadata?.flame_sub !== who.sub) await admin.auth.admin.updateUserById(current.id, { app_metadata: { ...current.app_metadata, flame_sub: who.sub } });
+        const local = (await admin.auth.admin.getUserById(result.userId)).data.user;
+        if (local && local.app_metadata?.flame_sub !== who.sub) await admin.auth.admin.updateUserById(local.id, { app_metadata: { ...local.app_metadata, flame_sub: who.sub } });
         const now = Math.floor(Date.now() / 1000);
-        link = signLink({ sub: who.sub, uid: current.id, since: now, chk: now });
+        link = signLink({ sub: who.sub, uid: result.userId, since: now, chk: now });
+      } else {
+        console.error("auth/flame: subject link refused", result.reason);
       }
     } else if (code) {
       console.error("auth/flame: ticket refused");
