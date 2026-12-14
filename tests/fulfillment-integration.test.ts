@@ -10,6 +10,8 @@ describe("NegosyoDepot fulfillment integration contract", () => {
     expect(migration).toMatch(/source_event_id text not null unique/i);
     expect(migration).toMatch(/on conflict\(event_id\) do nothing/i);
     expect(migration).toMatch(/revoke all on function public\.reserve_fulfillment_inventory/i);
+    expect(migration).toMatch(/fulfillment_inventory_adjustments/i);
+    expect(migration).not.toMatch(/\bdrop\s+(?:constraint|table|column)\b/i);
   });
 
   it("uses signed delivery with bounded retries, dead letters, and reconciliation", () => {

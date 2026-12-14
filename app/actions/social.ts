@@ -1,9 +1,10 @@
 "use server";
 
+import { recordJobEvent } from "@/app/actions/jobs2";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
-import { BADGES } from "@/lib/social";
+import { BADGES, REMOVABLE_BADGES } from "@/lib/social";
 
 /* Suki friends, public updates, Q&A comments, job reviews and badge requests.
    Every rule (who may do what, daily limits, banned words) is enforced by the database; these only validate input. */
@@ -17,8 +18,9 @@ async function ctx() {
   return { supabase, userId: (data?.claims?.sub as string | undefined) ?? null };
 }
 /** Database guard messages are written for people ("Daily comment limit reached"); internals are not. */
-function fail(e: { message?: string } | null): R {
+function fail(e: { message?: string; code?: string } | null): R {
   const m = e?.message ?? "";
+  console.error("social action failed:", e?.code ?? "", m); // database rule text only; no keys or tokens
   if (/violates|constraint|permission denied|row-level|schema cache|function public\.|JWT/i.test(m) || !m) return { ok: false, error: "failed" };
   return { ok: false, error: m };
 }
@@ -88,6 +90,7 @@ export async function reviewHiring(applicationId: string, rating: number, commen
   if (!userId) return { ok: false, error: "auth" };
   const { error } = await supabase.from("job_reviews").insert({ application_id: p.data.id, reviewer_id: userId, rating: p.data.rating, comment: p.data.comment || null });
   if (error?.code === "23505") return { ok: false, error: "already_reviewed" };
+  if (!error) await recordJobEvent("review_submitted", { application_id: p.data.id }); // Jobs 2.0 funnel; rating and comment are not sent
   revalidatePath("/jobs/applications");
   revalidatePath("/jobs/employer");
   return error ? fail(error) : { ok: true };
@@ -115,7 +118,7 @@ export async function decideBadge(requestId: string, approve: boolean, note: str
 }
 
 export async function removeBadge(userId: string, badge: string): Promise<R> {
-  const p = z.object({ u: uuid, b: z.enum(BADGES) }).safeParse({ u: userId, b: badge });
+  const p = z.object({ u: uuid, b: z.enum(REMOVABLE_BADGES) }).safeParse({ u: userId, b: badge });
   if (!p.success) return { ok: false, error: "invalid" };
   const { supabase } = await ctx();
   const { error } = await supabase.rpc("revoke_badge", { p_user: p.data.u, p_badge: p.data.b });

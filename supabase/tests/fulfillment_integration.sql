@@ -3,6 +3,7 @@ select plan(1);
 
 do $$ begin
   if has_table_privilege('authenticated','public.fulfillment_reservations','SELECT')
+     or has_table_privilege('authenticated','public.fulfillment_inventory_adjustments','SELECT')
      or has_table_privilege('authenticated','public.negosyodepot_integration_inbox','SELECT')
      or has_table_privilege('authenticated','public.negosyodepot_integration_outbox','SELECT') then
     raise exception 'browser role can inspect private integration state';
@@ -19,7 +20,7 @@ insert into public.stores(id,owner_id,slug,name,seller_type) values
 insert into public.listings(id,store_id,kind,title,price_type,price_min,stock_status,quantity_on_hand,status) values
   ('a3111111-1111-4111-8111-111111111111','a2111111-1111-4111-8111-111111111111','product','Synthetic Inventory Item','fixed',125.00,'in_stock',5,'active');
 
-do $$ declare first_result record; replay_result record; rejected_result record; begin
+do $$ declare first_result record; replay_result record; rejected_result record; missing_result record; begin
   select * into first_result from public.reserve_fulfillment_inventory(
     'a4111111-1111-4111-8111-111111111111','a3111111-1111-4111-8111-111111111111',4,1,
     'negosyo-reservation-0001',now()+interval '10 minutes');
@@ -42,13 +43,23 @@ do $$ declare first_result record; replay_result record; rejected_result record;
     raise exception 'competing reservation was not rejected';
   end if;
 
+  select * into missing_result from public.reserve_fulfillment_inventory(
+    'a6111111-1111-4111-8111-111111111111','a7111111-1111-4111-8111-111111111111',1,1,
+    'negosyo-reservation-0003',now()+interval '10 minutes');
+  if missing_result.reservation_status <> 'rejected' or missing_result.reason_code <> 'listing_not_found' then
+    raise exception 'missing listing was not rejected cleanly';
+  end if;
+
   if (select quantity_on_hand from public.listings where id='a3111111-1111-4111-8111-111111111111') <> 1 then
     raise exception 'authoritative quantity was oversold or decremented twice';
   end if;
-  if (select count(*) from public.inventory_adjustments where listing_id='a3111111-1111-4111-8111-111111111111') <> 1 then
-    raise exception 'inventory adjustment was not exactly once';
+  if (select count(*) from public.fulfillment_inventory_adjustments where listing_id='a3111111-1111-4111-8111-111111111111') <> 1 then
+    raise exception 'fulfillment inventory adjustment was not exactly once';
   end if;
-  if (select count(*) from public.negosyodepot_integration_outbox where event_type like 'marketplace.reservation.%') <> 2 then
+  if (select count(*) from public.inventory_adjustments where listing_id='a3111111-1111-4111-8111-111111111111') <> 0 then
+    raise exception 'existing inventory adjustment ledger was changed';
+  end if;
+  if (select count(*) from public.negosyodepot_integration_outbox where event_type like 'marketplace.reservation.%') <> 3 then
     raise exception 'reservation decisions were not queued exactly once';
   end if;
 end $$;

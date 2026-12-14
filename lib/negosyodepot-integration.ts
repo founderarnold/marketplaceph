@@ -1,5 +1,10 @@
 import "server-only";
 import { createHmac, timingSafeEqual } from "node:crypto";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { createAdminClient } from "@/lib/supabase/server";
+
+// These additive integration tables are not in the generated database type until the hosted migration is applied.
+export const createIntegrationAdminClient = (): SupabaseClient => createAdminClient() as unknown as SupabaseClient;
 
 function secret() {
   const value = process.env.INTEGRATION_EVENT_SIGNING_SECRET;

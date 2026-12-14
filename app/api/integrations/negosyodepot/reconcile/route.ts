@@ -1,10 +1,9 @@
 import { NextResponse } from "next/server";
-import { createAdminClient } from "@/lib/supabase/server";
-import { workerAuthorized } from "@/lib/negosyodepot-integration";
+import { createIntegrationAdminClient, workerAuthorized } from "@/lib/negosyodepot-integration";
 
 export async function GET(req:Request){
  if(!workerAuthorized(req))return NextResponse.json({error:"worker_unauthorized"},{status:401});
- const admin=createAdminClient();
+ const admin=createIntegrationAdminClient();
  const [pending,failed,dead,reservations]=await Promise.all([
   admin.from("negosyodepot_integration_outbox").select("id",{count:"exact",head:true}).eq("status","pending"),
   admin.from("negosyodepot_integration_outbox").select("id",{count:"exact",head:true}).eq("status","failed"),
@@ -19,7 +18,6 @@ export async function POST(req:Request){
  if(!workerAuthorized(req))return NextResponse.json({error:"worker_unauthorized"},{status:401});
  const body=await req.json().catch(()=>null) as {eventIds?:unknown}|null,eventIds=Array.isArray(body?.eventIds)?body!.eventIds.filter(x=>typeof x==="string").slice(0,100):[];
  if(!eventIds.length)return NextResponse.json({error:"event_ids_required"},{status:400});
- const admin=createAdminClient(),updated=await admin.from("negosyodepot_integration_outbox").update({status:"pending",next_attempt_at:new Date().toISOString(),last_error_code:null}).in("event_id",eventIds).in("status",["failed","dead_letter"]).select("event_id");
+ const admin=createIntegrationAdminClient(),updated=await admin.from("negosyodepot_integration_outbox").update({status:"pending",next_attempt_at:new Date().toISOString(),last_error_code:null}).in("event_id",eventIds).in("status",["failed","dead_letter"]).select("event_id");
  return NextResponse.json({ok:!updated.error,requeued:updated.data?.length??0},{status:updated.error?503:200});
 }
-

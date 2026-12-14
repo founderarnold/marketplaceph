@@ -4,13 +4,9 @@ alter table public.listings add column catalog_version bigint not null default 1
 alter table public.listings add column price_version bigint not null default 1 check (price_version > 0);
 alter table public.listings add column inventory_version bigint not null default 1 check (inventory_version > 0);
 
-alter table public.inventory_adjustments drop constraint inventory_adjustments_reason_check;
-alter table public.inventory_adjustments add constraint inventory_adjustments_reason_check
-  check (reason in ('order_paid', 'order_cancelled', 'manual', 'count', 'fulfillment_reservation'));
-
 create table public.fulfillment_reservations (
   id uuid primary key,
-  listing_id uuid not null references public.listings(id) on delete restrict,
+  listing_id uuid references public.listings(id) on delete restrict,
   quantity integer not null check (quantity > 0),
   expected_inventory_version bigint not null check (expected_inventory_version > 0),
   accepted_inventory_version bigint,
@@ -20,6 +16,17 @@ create table public.fulfillment_reservations (
   expires_at timestamptz not null,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
+);
+
+-- Separate pilot ledger keeps the existing inventory-adjustment constraint and history untouched.
+create table public.fulfillment_inventory_adjustments (
+  id uuid primary key default gen_random_uuid(),
+  reservation_id uuid not null references public.fulfillment_reservations(id) on delete restrict,
+  listing_id uuid not null references public.listings(id) on delete restrict,
+  delta integer not null check (delta < 0),
+  new_qty integer not null check (new_qty >= 0),
+  created_at timestamptz not null default now(),
+  unique (reservation_id)
 );
 
 create table public.negosyodepot_integration_inbox (
@@ -48,11 +55,17 @@ create table public.negosyodepot_integration_outbox (
 );
 
 alter table public.fulfillment_reservations enable row level security;
+alter table public.fulfillment_inventory_adjustments enable row level security;
 alter table public.negosyodepot_integration_inbox enable row level security;
 alter table public.negosyodepot_integration_outbox enable row level security;
 revoke all on public.fulfillment_reservations from public, anon, authenticated;
+revoke all on public.fulfillment_inventory_adjustments from public, anon, authenticated;
 revoke all on public.negosyodepot_integration_inbox from public, anon, authenticated;
 revoke all on public.negosyodepot_integration_outbox from public, anon, authenticated;
+grant select, insert, update, delete on public.fulfillment_reservations to service_role;
+grant select, insert, update, delete on public.fulfillment_inventory_adjustments to service_role;
+grant select, insert, update, delete on public.negosyodepot_integration_inbox to service_role;
+grant select, insert, update, delete on public.negosyodepot_integration_outbox to service_role;
 create index negosyodepot_outbox_dispatch_idx on public.negosyodepot_integration_outbox(status,next_attempt_at,created_at);
 
 create or replace function public.bump_fulfillment_versions() returns trigger
@@ -94,14 +107,14 @@ begin
 end;
 $$;
 
-create trigger listings_fulfillment_outbox after insert or update of title,description,status,kind,stock_status,quantity_on_hand,price_type,price_min,price_max on public.listings
+create trigger listings_fulfillment_outbox after insert or update of title,description,status,kind,stock_status,quantity_on_hand,price_type,price_min,price_max,catalog_version on public.listings
 for each row execute function public.enqueue_listing_snapshot();
 
 create or replace function public.enqueue_listing_image_change() returns trigger
 language plpgsql security definer set search_path = public as $$
 declare target uuid;
 begin
-  target := coalesce(new.listing_id,old.listing_id);
+  if tg_op = 'DELETE' then target := old.listing_id; else target := new.listing_id; end if;
   update public.listings set catalog_version=catalog_version+1, updated_at=now() where id=target;
   if tg_op = 'DELETE' then
     return old;
@@ -129,11 +142,14 @@ begin
   elsif item.quantity_on_hand is null or item.quantity_on_hand<target_quantity then decision:='rejected'; reason:='insufficient_available_quantity'; version_after:=item.inventory_version;
   else
     update public.listings set quantity_on_hand=quantity_on_hand-target_quantity where id=item.id returning listings.inventory_version into version_after;
-    insert into public.inventory_adjustments(listing_id,delta,new_qty,reason) values(item.id,-target_quantity,item.quantity_on_hand-target_quantity,'fulfillment_reservation');
     decision:='accepted'; reason:='reserved';
   end if;
   insert into public.fulfillment_reservations(id,listing_id,quantity,expected_inventory_version,accepted_inventory_version,status,reason_code,source_event_id,expires_at)
-  values(target_reservation,target_listing,target_quantity,target_expected_version,case when decision='accepted' then version_after end,decision,reason,target_event_id,target_expires_at);
+  values(target_reservation,case when item.id is null then null else target_listing end,target_quantity,target_expected_version,case when decision='accepted' then version_after end,decision,reason,target_event_id,target_expires_at);
+  if decision = 'accepted' then
+    insert into public.fulfillment_inventory_adjustments(reservation_id,listing_id,delta,new_qty)
+    values(target_reservation,item.id,-target_quantity,item.quantity_on_hand-target_quantity);
+  end if;
   insert into public.negosyodepot_integration_outbox(event_id,event_type,aggregate_id,aggregate_version,payload)
   values('reservation:'||target_reservation::text||':'||decision, 'marketplace.reservation.'||decision, target_reservation, version_after,
     jsonb_build_object('reservationId',target_reservation,'inventoryVersion',version_after,'responseCode',reason,'listingId',target_listing,'quantity',target_quantity))
@@ -143,3 +159,4 @@ end;
 $$;
 
 revoke all on function public.reserve_fulfillment_inventory(uuid,uuid,integer,bigint,text,timestamptz) from public,anon,authenticated;
+grant execute on function public.reserve_fulfillment_inventory(uuid,uuid,integer,bigint,text,timestamptz) to service_role;

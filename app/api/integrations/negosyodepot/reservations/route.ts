@@ -1,7 +1,6 @@
 import { createHash } from "node:crypto";
 import { NextResponse } from "next/server";
-import { createAdminClient } from "@/lib/supabase/server";
-import { verifyIntegrationSignature } from "@/lib/negosyodepot-integration";
+import { createIntegrationAdminClient, verifyIntegrationSignature } from "@/lib/negosyodepot-integration";
 
 type ReservationEvent = {
   type?: string;
@@ -20,7 +19,7 @@ export async function POST(req: Request) {
   const listingId=String(event.data.sourceSkuId??""),quantity=Number(event.data.quantity),version=Number(event.data.expectedInventoryVersion);
   const expiresAt=String(event.data.expiresAt??"");
   if(!/^[0-9a-f-]{36}$/i.test(listingId)||!Number.isSafeInteger(quantity)||quantity<1||!Number.isSafeInteger(version)||version<1||Number.isNaN(Date.parse(expiresAt)))return NextResponse.json({error:"invalid_reservation"},{status:400});
-  const admin=createAdminClient(),payloadHash=createHash("sha256").update(raw).digest("hex");
+  const admin=createIntegrationAdminClient(),payloadHash=createHash("sha256").update(raw).digest("hex");
   const inbox=await admin.from("negosyodepot_integration_inbox").insert({source_event_id:eventId,event_type:event.type,payload_sha256:payloadHash,status:"processing"});
   if(inbox.error){if(inbox.error.code==="23505")return NextResponse.json({ok:true,duplicate:true});return NextResponse.json({error:"inbox_unavailable"},{status:503})}
   const result=await admin.rpc("reserve_fulfillment_inventory",{target_reservation:reservationId,target_listing:listingId,target_quantity:quantity,target_expected_version:version,target_event_id:eventId,target_expires_at:expiresAt});
@@ -28,4 +27,3 @@ export async function POST(req: Request) {
   await admin.from("negosyodepot_integration_inbox").update({status:"succeeded",processed_at:new Date().toISOString()}).eq("source_event_id",eventId);
   return NextResponse.json({ok:true,reservation:result.data?.[0]},{status:202});
 }
-

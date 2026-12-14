@@ -2,22 +2,23 @@
 
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { HUB_URL, SSO_COOKIE, hubCall, signSiteCall, ssoEnabled } from "@/lib/flame-sso";
-import { createAdminClient, createClient } from "@/lib/supabase/server";
+import { HUB_URL, LINK_COOKIE, SSO_COOKIE, hostCookie, hubCall, readLink, signSiteCall, ssoEnabled } from "@/lib/flame-sso";
+import { createClient } from "@/lib/supabase/server";
 
+/**
+ * Log out here and everywhere: tell flameph.org server-to-server (every other site then ends this member's session
+ * within a minute, at its next page), then pass through flameph.org with a signed, single-use logout so it logs out there too.
+ */
 export async function signOut() {
   const supabase = await createClient();
-  const user = (await supabase.auth.getUser()).data.user;
-  let subject: string | null = null;
-  if (user) {
-    const linked = await createAdminClient().from("ecosystem_identity_links").select("subject").eq("issuer", "flameph").eq("user_id", user.id).maybeSingle();
-    subject = linked.data?.subject ?? null;
-    if (subject) await hubCall("/api/sso/logout", "sso-logout", { sub: subject }, 4000);
-  }
+  const jar = await cookies();
+  const link = readLink(jar.get(LINK_COOKIE)?.value);
+  if (link && ssoEnabled()) await hubCall("/api/sso/logout", "sso-logout", { sub: link.sub });
   await supabase.auth.signOut();
+  jar.set(LINK_COOKIE, "", { ...hostCookie, maxAge: 0 });
   if (!ssoEnabled()) redirect("/");
-  // Stay logged out: no automatic sign-in from flameph.org until they sign in again, and log out there too.
-  (await cookies()).set(SSO_COOKIE, "off", { maxAge: 60 * 60 * 24 * 30, path: "/", sameSite: "lax", secure: true, httpOnly: true });
-  const token = signSiteCall("logout", subject ? { sub: subject } : {});
-  redirect(`${HUB_URL}/sso/logout?client=marketplaceph&return=${encodeURIComponent("https://www.marketplaceph.com/")}${token ? `&t=${encodeURIComponent(token)}` : ""}`);
+  // Stay logged out: no automatic sign-in from flameph.org until they sign in again.
+  jar.set(SSO_COOKIE, "off", { maxAge: 60 * 60 * 24 * 30, path: "/", sameSite: "lax", secure: true, httpOnly: true });
+  const t = signSiteCall("logout", {});
+  redirect(`${HUB_URL}/sso/logout?client=marketplaceph&return=${encodeURIComponent("https://www.marketplaceph.com/")}${t ? `&t=${encodeURIComponent(t)}` : ""}`);
 }

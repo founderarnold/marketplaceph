@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { confirmHire, moderateJobPost, setApplicationStatus, setPostStatus, withdrawApplication, type JobResult } from "@/app/actions/jobs";
+import { adminPublishAllDrafts, adminSetJobPostStatus, confirmHire, moderateJobPost, setApplicationStatus, setPostStatus, withdrawApplication, type JobResult } from "@/app/actions/jobs";
 import { Button } from "@/components/ui/button";
 import { useT } from "@/lib/i18n/client";
 import { EMPLOYER_STATUSES } from "@/lib/jobs";
@@ -90,5 +90,44 @@ export function ModerateButton({ id, removed }: { id: string; removed: boolean }
     <Button size="sm" variant={removed ? "outline" : "ghost"} disabled={pending} onClick={() => run(() => moderateJobPost(id, removed ? "active" : "removed"))}>
       {removed ? t("job.admin.restore") : t("job.admin.remove")}
     </Button>
+  );
+}
+
+/** Full admins: publish a hidden draft (blocked while "[ADMIN TO FILL" text is left) or unpublish a live post. */
+export function PublishButton({ id, status }: { id: string; status: string }) {
+  const { t } = useT();
+  const { pending, error, run } = useRun();
+  const publish = status !== "active";
+  const message = error === "forbidden" ? t("job.admin.forbidden") : error;
+  return (
+    <span className="inline-flex flex-wrap items-center gap-1.5">
+      <Button size="md" variant={publish ? "primary" : "outline"} disabled={pending}
+        onClick={() => { if (confirm(publish ? t("job.admin.confirm_publish") : t("job.admin.confirm_unpublish"))) run(() => adminSetJobPostStatus(id, publish ? "active" : "hidden")); }}>
+        {publish ? t("job.admin.publish") : t("job.admin.unpublish")}
+      </Button>
+      {message && <span role="alert" className="text-xs text-danger">{message}</span>}
+    </span>
+  );
+}
+
+/** Full admins: publish every starter draft at once (blank details become "to be discussed"). */
+export function PublishAllDraftsButton({ count }: { count: number }) {
+  const { t } = useT();
+  const router = useRouter();
+  const [pending, start] = useTransition();
+  const [msg, setMsg] = useState<string | null>(null);
+  if (count === 0) return null;
+  return (
+    <span className="inline-flex flex-wrap items-center gap-2">
+      <Button size="md" disabled={pending} onClick={() => {
+        if (!confirm(t("job.admin.confirm_publish_all", { n: count }))) return;
+        start(async () => {
+          const r = await adminPublishAllDrafts();
+          setMsg(r.ok ? t("job.admin.published_all", { n: r.published ?? 0 }) : r.error === "forbidden" ? t("job.admin.forbidden") : t("job.admin.published_some", { n: r.published ?? 0, f: r.failed ?? 0 }));
+          router.refresh();
+        });
+      }}>{t("job.admin.publish_all", { n: count })}</Button>
+      {msg && <span role="status" className="text-sm font-semibold text-brand-dark">{msg}</span>}
+    </span>
   );
 }

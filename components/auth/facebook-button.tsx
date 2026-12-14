@@ -1,18 +1,17 @@
 "use client";
 
 import { useT } from "@/lib/i18n/client";
-import { useRouter } from "next/navigation";
 
 /**
  * Facebook sign-in runs on flameph.org (the FLAME PH account hub, whose Facebook app is approved). The hub signs the
- * visitor in with Facebook, then /sso/authorize sends them back here through /auth/flame, signed in.
+ * visitor in with Facebook, then sends them back here through /auth/flame, signed in.
  */
 export function FacebookButton({ next, className }: { next: string; className?: string }) {
   const { t } = useT();
-  const router = useRouter();
   function go() {
-    const back = new URL(next, location.origin);
-    router.push(`/auth/flame/start?provider=facebook&next=${encodeURIComponent(back.pathname + back.search)}`);
+    // /auth/flame/start keeps a one-time check in this browser before going to flameph.org (Phase 10A).
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+    location.assign(`/auth/flame/start?auto=facebook&next=${encodeURIComponent(next)}`);
   }
   return (
     <button

@@ -29,5 +29,7 @@ alter table public.ecosystem_identity_links enable row level security;
 alter table public.ecosystem_identity_conflicts enable row level security;
 revoke all on public.ecosystem_identity_links from public, anon, authenticated;
 revoke all on public.ecosystem_identity_conflicts from public, anon, authenticated;
+grant select, insert, update, delete on public.ecosystem_identity_links to service_role;
+grant select, insert, update, delete on public.ecosystem_identity_conflicts to service_role;
 
 comment on table public.ecosystem_identity_conflicts is 'Quarantine for collisions; links are never created by matching email alone.';

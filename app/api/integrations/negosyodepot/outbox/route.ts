@@ -1,11 +1,10 @@
 import { NextResponse } from "next/server";
-import { createAdminClient } from "@/lib/supabase/server";
-import { integrationSignature,workerAuthorized } from "@/lib/negosyodepot-integration";
+import { createIntegrationAdminClient, integrationSignature,workerAuthorized } from "@/lib/negosyodepot-integration";
 
 export async function POST(req:Request){
  if(!workerAuthorized(req))return NextResponse.json({error:"worker_unauthorized"},{status:401});
  const destination=process.env.NEGOSYODEPOT_INTEGRATION_EVENTS_URL;if(!destination)return NextResponse.json({error:"destination_not_configured"},{status:503});
- const admin=createAdminClient(),now=new Date().toISOString(),selected=await admin.from("negosyodepot_integration_outbox").select("*").in("status",["pending","failed"]).lte("next_attempt_at",now).order("created_at").limit(25);
+ const admin=createIntegrationAdminClient(),now=new Date().toISOString(),selected=await admin.from("negosyodepot_integration_outbox").select("*").in("status",["pending","failed"]).lte("next_attempt_at",now).order("created_at").limit(25);
  if(selected.error)return NextResponse.json({error:"outbox_unavailable"},{status:503});let succeeded=0,failed=0;
  for(const event of selected.data??[]){
   const claimed=await admin.from("negosyodepot_integration_outbox").update({status:"processing",attempt_count:event.attempt_count+1}).eq("id",event.id).in("status",["pending","failed"]).select("id").maybeSingle();if(!claimed.data)continue;
@@ -20,4 +19,3 @@ export async function POST(req:Request){
  }
  return NextResponse.json({ok:true,processed:succeeded+failed,succeeded,failed});
 }
-
