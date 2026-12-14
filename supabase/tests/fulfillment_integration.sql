@@ -15,6 +15,9 @@ do $$ begin
   if has_function_privilege('authenticated','public.release_fulfillment_inventory(uuid,text,text)','EXECUTE') then
     raise exception 'browser role can restore authoritative inventory';
   end if;
+  if has_function_privilege('authenticated','public.claim_negosyodepot_inbox_retry(text,text)','EXECUTE') then
+    raise exception 'browser role can reclaim integration events';
+  end if;
 end $$;
 
 insert into auth.users(id,email) values
@@ -92,6 +95,24 @@ do $$ declare first_result record; replay_result record; rejected_result record;
      (select count(*) from public.negosyodepot_integration_outbox where event_type in
        ('marketplace.reservation.released','marketplace.reservation.expired')) <> 2 then
     raise exception 'expiry failed to restore stock and queue one decision';
+  end if;
+end $$;
+
+do $$ declare claim text; next_claim text; begin
+  insert into public.negosyodepot_integration_inbox(source_event_id,event_type,payload_sha256,status,received_at)
+    values ('synthetic-stale-event','fulfillment.reservation.release_requested',repeat('a',64),
+      'processing',now()-interval '6 minutes');
+  claim := public.claim_negosyodepot_inbox_retry('synthetic-stale-event',repeat('a',64));
+  if claim not like 'claimed:%' then raise exception 'stale event was not reclaimed'; end if;
+  next_claim := public.claim_negosyodepot_inbox_retry('synthetic-stale-event',repeat('a',64));
+  if next_claim <> 'busy' then raise exception 'active lease was reclaimed'; end if;
+  if public.claim_negosyodepot_inbox_retry('synthetic-stale-event',repeat('b',64)) <> 'conflict' then
+    raise exception 'event payload conflict was accepted';
+  end if;
+  update public.negosyodepot_integration_inbox set status='succeeded'
+    where source_event_id='synthetic-stale-event';
+  if public.claim_negosyodepot_inbox_retry('synthetic-stale-event',repeat('a',64)) <> 'duplicate' then
+    raise exception 'completed event was reprocessed';
   end if;
 end $$;
 
