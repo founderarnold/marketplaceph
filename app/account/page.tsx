@@ -10,6 +10,7 @@ import { buttonClass } from "@/components/ui/button";
 import { getT } from "@/lib/i18n/server";
 import { createClient } from "@/lib/supabase/server";
 import { isStaff } from "@/lib/roles";
+import { EcosystemPoints } from "@/components/layout/ecosystem-points";
 
 export const metadata: Metadata = { title: "Account" };
 
@@ -31,6 +32,7 @@ async function AccountPageContent() {
       </p>
       <ProfileForm displayName={profile?.display_name ?? ""} locale={profile?.locale ?? "en"} sheetPublic={profile?.sheet_public ?? false} />
       <ProfileLinksForm initial={links} />
+      <EcosystemPoints t={t} full />
 
       <nav aria-label={t("account.shortcuts")} className="grid gap-2 sm:grid-cols-2">
         {[

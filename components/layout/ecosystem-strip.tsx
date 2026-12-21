@@ -1,4 +1,5 @@
 import type { TFunction } from "@/lib/i18n/shared";
+import { EcosystemPoints } from "@/components/layout/ecosystem-points";
 
 /**
  * The same "One FLAME PH ecosystem" strip as on flameph.org and NegosyoDepot. MarketplacePH is marked "You are here";
@@ -37,6 +38,7 @@ export function EcosystemStrip({ t }: { t: TFunction }) {
           );
         })}
       </ul>
+      <EcosystemPoints t={t} />
     </section>
   );
 }
