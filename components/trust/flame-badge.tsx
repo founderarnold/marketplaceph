@@ -12,7 +12,7 @@ export async function FlameBadgeChip({ ownerId }: { ownerId: string }) {
       className="rounded-full border border-brand/30 bg-white px-2.5 py-0.5 text-xs font-bold text-brand-dark"
       title={`${detail}. A status badge from FLAME PH, not a certification or a guarantee.`}
     >
-      FLAME PH {b.level}{b.verified ? " · Verified" : ""}
+      FLAME PH · {b.level}{b.verified ? " · Verified" : ""}
       <span className="sr-only">. {detail}. A status badge from FLAME PH, not a certification or a guarantee.</span>
     </span>
   );
