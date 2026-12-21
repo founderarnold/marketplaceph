@@ -2837,5 +2837,15 @@
   "pro.admin.saved": "Na-save",
   "pro.admin.grant": "Ibigay ang badge",
   "pro.admin.grant_needs": "Gagana ang Ibigay kapag may naka-save na pasadong interview at kumpleto ang dokumento.",
-  "pro.admin.interviewed_by": "Na-interview ni {partner} ({kind}) noong {date}"
+  "pro.admin.interviewed_by": "Na-interview ni {partner} ({kind}) noong {date}",
+  "eco.next_move": "Ano ang susunod mong hakbang?",
+  "eco.create_story": "Gumawa ng story",
+  "eco.post_photo": "Mag-post ng photo story sa FLAME PH",
+  "eco.stories_empty": "Dito lalabas ang photo at video posts ng mga FLAME PH member kapag pinili nilang i-share. Mauna ka: pindutin ang Gumawa ng story.",
+  "eco.stories_label": "Stories mula sa mga FLAME PH member",
+  "eco.story_from": "Story mula kay",
+  "eco.see_post": "Tingnan ang post sa FLAME PH",
+  "eco.close": "Isara",
+  "eco.shared_note": "Ibinahagi mula sa FLAME PH ng member.",
+  "eco.profile": "Iyong account"
 }

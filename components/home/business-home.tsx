@@ -11,6 +11,7 @@ import { RoleOnboarding } from "@/components/home/role-onboarding";
 import { ListingGrid } from "@/components/listing/listing-card";
 import { RequestCard } from "@/components/requests/request-card";
 import { UpdateComposer } from "@/components/social/update-composer";
+import { EcosystemTop } from "@/components/home/ecosystem-top";
 import { getFeaturedStores, getLatestListings, getOpenRequests } from "@/lib/data";
 import { priceLabel, timeAgo } from "@/lib/format";
 import { getT } from "@/lib/i18n/server";
@@ -102,6 +103,8 @@ export async function BusinessHome({ userId, feed }: { userId: string; feed: Bus
       {/* Center: post box, quick actions, feed */}
       <main className="min-w-0 space-y-4" aria-label={t("bh.feed_label")}>
         <h1 className="sr-only">{t("bh.hello")}</h1>
+        {/* Like flameph.org's home (owner, 20 Dec 2026): "What's your next move?" and Stories shared from FLAME PH. */}
+        <Suspense fallback={null}><EcosystemTop nextMoveHref="/updates" name={store?.name ?? null} /></Suspense>
         {!store && <RoleOnboarding />}
         <section className={cn(card, "p-4")} aria-label={t("bh.prompt")}>
           <p className="mb-3 font-bold text-brand-dark">{t("bh.prompt")}</p>

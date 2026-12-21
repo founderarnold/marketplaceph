@@ -2837,5 +2837,15 @@
   "pro.admin.saved": "Saved",
   "pro.admin.grant": "Grant badge",
   "pro.admin.grant_needs": "Grant turns on after a passed interview is saved and the documents are complete.",
-  "pro.admin.interviewed_by": "Interviewed by {partner} ({kind}) on {date}"
+  "pro.admin.interviewed_by": "Interviewed by {partner} ({kind}) on {date}",
+  "eco.next_move": "What's your next move?",
+  "eco.create_story": "Create story",
+  "eco.post_photo": "Post a photo story on FLAME PH",
+  "eco.stories_empty": "Photo and video posts from FLAME PH members show here when they choose to share them. Be the first: tap Create story.",
+  "eco.stories_label": "Stories from FLAME PH members",
+  "eco.story_from": "Story from",
+  "eco.see_post": "See the post on FLAME PH",
+  "eco.close": "Close",
+  "eco.shared_note": "Shared from FLAME PH by the member.",
+  "eco.profile": "Your account"
 }
