@@ -19,6 +19,7 @@ import { createClient } from "@/lib/supabase/server";
 import { FlameAdSlot } from "@/components/ads/flame-ad-slot";
 import { BusinessHome, parseFeed } from "@/components/home/business-home";
 import { EcosystemTop } from "@/components/home/ecosystem-top";
+import { SiteGuide } from "@/components/home/site-guide";
 
 // Soft tile backgrounds for the category cards, cycled so neighbouring tiles differ.
 const TINTS = ["bg-brand-soft text-brand", "bg-accent-soft text-accent-strong", "bg-success-soft text-success", "bg-[#f3e8ff] text-[#6d28d9]"];
@@ -70,6 +71,9 @@ async function HomeContent() {
           ))}
         </ul>
       </section>
+
+      {/* ── 2b. Which site is for you (owner, 21 Dec 2026): retail here, bulk and B2B on NegosyoDepot ── */}
+      <SiteGuide t={t} />
 
       {/* ── 3. Category sidebar | three intent tiles | account + promo (Alibaba/Amazon layout) ── */}
       <div className="grid gap-4 lg:grid-cols-[250px_1fr_280px]">
