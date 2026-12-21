@@ -18,7 +18,8 @@ describe("ecosystem points note", () => {
     expect(en["eco.points_text"]).toMatch(/anywhere in the ecosystem/);
     expect(en["eco.share_earn_title"]).toMatch(/coming soon/);
   });
-  it("never uses the old Bronze-to-Platinum names", () => {
-    for (const k of keys) expect(`${en[k]} ${fil[k]}`).not.toMatch(/bronze|silver|gold|platinum/i);
+  it("names the gem and metal levels with the points each needs", () => {
+    expect(en["eco.points_text"]).toMatch(/Silver \(start\), Gold \(100\), Platinum \(300\), Diamond \(750\) and Black Diamond \(1,500\)/);
+    for (const k of keys) expect(`${en[k]} ${fil[k]}`).not.toMatch(/Spark|Kindle|Blaze|Torch|Beacon|Bronze/);
   });
 });
