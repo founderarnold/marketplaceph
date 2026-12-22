@@ -20,8 +20,8 @@ const csp = [
   // Images may come from any https address: uploads live in Supabase Storage, but older listings, store logos or
   // profile pictures (e.g. Google) can point elsewhere, and images can't run code. Scripts stay locked down above.
   `img-src 'self' data: blob: https: ${supabase.origin}`,
-  // Videos in Stories shared from FLAME PH (its public media bucket).
-  "media-src 'self' https://ltkvrqaihkmpsdmcwhtg.supabase.co",
+  // Videos in Stories shared from FLAME PH (its public media bucket), and FLAME PH's story sounds.
+  "media-src 'self' https://ltkvrqaihkmpsdmcwhtg.supabase.co https://www.flameph.org",
   "font-src 'self'",
   `connect-src 'self' ${supabase.origin} ${supabaseWs} https://api.ads.flameph.org`,
   "worker-src 'self'",
