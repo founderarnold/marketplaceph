@@ -9,10 +9,15 @@ import { imageUrl } from "@/lib/images";
 import { createClient } from "@/lib/supabase/server";
 import { ToolGuide } from "@/components/sell/tool-guide";
 import { flameUnread } from "@/lib/chat-inbox-server";
+import type { SupabaseClient } from "@supabase/supabase-js";
 
 export const metadata: Metadata = { title: "Messages" };
 
-async function InboxPageContent() {
+type Hit = { message_id: string; conversation_id: string; sender_id: string; body: string; created_at: string };
+
+async function InboxPageContent({ searchParams }: { searchParams: Promise<{ q?: string | string[] }> }) {
+  const sp = await searchParams;
+  const q = typeof sp.q === "string" ? sp.q.trim().slice(0, 80) : "";
   const { t } = await getT();
   const supabase = await createClient();
   const { data: claims } = await supabase.auth.getClaims();
@@ -42,6 +47,16 @@ async function InboxPageContent() {
   const { data: buyers } = buyerIds.length ? await supabase.from("public_profiles").select("id, display_name").in("id", buyerIds) : { data: [] };
   const buyerName = new Map((buyers ?? []).map((b) => [b.id, b.display_name]));
 
+  // Search (Phase 3, 20261224000001): the person's own shop chats. Before that update the search box stays hidden.
+  const found = await (supabase as unknown as SupabaseClient).rpc("search_my_chats", { p_q: q.length >= 2 ? q : "", p_limit: 30 });
+  const canSearch = !found.error;
+  const hits = (q.length >= 2 && canSearch ? (found.data ?? []) : []) as Hit[];
+  const nameOf = (convId: string) => {
+    const c = (convos ?? []).find((x) => x.id === convId);
+    if (!c) return t("nav.messages");
+    return c.stores.owner_id === me ? (buyerName.get(c.buyer_id) ?? t("chat.buyer")) : c.stores.name;
+  };
+
   const allUnread = await allUnreadP;
   return (
     <div className="mx-auto max-w-2xl space-y-4">
@@ -55,6 +70,37 @@ async function InboxPageContent() {
           <span>{t("chat.all_on_flame")}</span>
           {allUnread > 0 && <span className="grid h-6 min-w-6 place-items-center rounded-full bg-accent px-1.5 text-xs font-bold text-brand-dark" aria-label={t("chat.all_unread", { n: allUnread })}>{allUnread > 99 ? "99+" : allUnread}</span>}
         </a>
+      )}
+      {canSearch && (
+        <form role="search" action="/messages" className="flex gap-2">
+          <label htmlFor="chat-q" className="sr-only">{t("chat.search_label")}</label>
+          <input id="chat-q" name="q" type="search" defaultValue={q} minLength={2} maxLength={80} placeholder={t("chat.search_placeholder")}
+            className="min-h-11 flex-1 rounded-xl border border-border px-3 text-base focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand-sky/40" />
+          <button className="min-h-11 rounded-xl bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-dark">{t("chat.search")}</button>
+        </form>
+      )}
+      {canSearch && q.length >= 2 && (
+        <section aria-labelledby="hits-h" className="space-y-2">
+          <div className="flex items-baseline justify-between gap-2">
+            <h2 id="hits-h" className="font-bold text-brand-dark">{hits.length ? t("chat.search_found", { n: hits.length }) : t("chat.search_none", { q })}</h2>
+            <Link href="/messages" className="inline-flex min-h-11 items-center text-sm font-semibold text-brand underline">{t("chat.search_clear")}</Link>
+          </div>
+          {hits.length > 0 && (
+            <ul className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-white">
+              {hits.map((h) => (
+                <li key={h.message_id}>
+                  <Link href={`/messages/${h.conversation_id}#m-${h.message_id}`} className="block p-3 hover:bg-muted">
+                    <span className="flex items-baseline justify-between gap-2">
+                      <span className="truncate font-semibold">{nameOf(h.conversation_id)}</span>
+                      <time className="shrink-0 text-xs text-muted-foreground">{timeAgo(h.created_at)}</time>
+                    </span>
+                    <span className="line-clamp-2 text-sm text-muted-foreground">{h.sender_id === me ? `${t("chat.you")}: ` : ""}{h.body}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
       )}
       <ToolGuide toolKey="messages" t={t} open={(convos ?? []).length === 0} />
       {(convos ?? []).length === 0 ? (
@@ -95,10 +141,10 @@ async function InboxPageContent() {
   );
 }
 
-export default function InboxPage() {
+export default function InboxPage(props: { searchParams: Promise<{ q?: string | string[] }> }) {
   return (
     <Suspense fallback={<PageSkeleton />}>
-      <InboxPageContent />
+      <InboxPageContent searchParams={props.searchParams} />
     </Suspense>
   );
 }
