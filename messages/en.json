@@ -2839,7 +2839,7 @@
   "pro.admin.grant_needs": "Grant turns on after a passed interview is saved and the documents are complete.",
   "pro.admin.interviewed_by": "Interviewed by {partner} ({kind}) on {date}",
   "eco.points_title": "One points balance for the whole FLAME PH ecosystem",
-  "eco.points_text": "Your FLAME PH reward points are the same points on FLAME PH, NegosyoDepot, MarketplacePH and Manager's Pizza. Earn them on any of these sites and use them anywhere in the ecosystem. Levels, by points earned: Silver (start), Gold (100), Platinum (300), Diamond (750) and Black Diamond (1,500).",
+  "eco.points_text": "Your FLAME PH reward points are the same points on FLAME PH, NegosyoDepot, MarketplacePH and Manager's Pizza. Earn them on any of these sites and use them anywhere in the ecosystem. Levels, by points earned: Bronze (start), Silver (50), Gold (100), Platinum (300), Diamond (750) and Black Diamond (1,500).",
   "eco.points_cta": "See and use my points on FLAME PH",
   "eco.share_earn_title": "Share and earn (coming soon).",
   "eco.share_earn_text": "Members on higher membership tiers will be able to offer points to FLAME PH members who share links to their products and services.",
