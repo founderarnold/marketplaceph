@@ -2894,5 +2894,9 @@
   "chat.you_blocked": "Na-block mo si {name}. Hindi na kayo makakapagpadala ng mensahe dito.",
   "chat.cant_reply": "Hindi ka makakasagot sa chat na ito.",
   "chat.all_on_flame": "Lahat ng chat mo sa FLAME PH (MarketplacePH, NegosyoDepot, Manager's Pizza)",
-  "chat.all_unread": "{n} hindi pa nababasa"
+  "chat.all_unread": "{n} hindi pa nababasa",
+  "chat.sound_on": "May tunog",
+  "chat.sound_off": "Walang tunog",
+  "chat.sound_turn_off": "Patayin ang tunog ng chat",
+  "chat.sound_turn_on": "Buksan ang tunog ng chat"
 }

@@ -2894,5 +2894,9 @@
   "chat.you_blocked": "You blocked {name}. Neither of you can send messages here.",
   "chat.cant_reply": "You can't reply in this chat.",
   "chat.all_on_flame": "All your chats on FLAME PH (MarketplacePH, NegosyoDepot, Manager's Pizza)",
-  "chat.all_unread": "{n} unread"
+  "chat.all_unread": "{n} unread",
+  "chat.sound_on": "Sounds on",
+  "chat.sound_off": "Sounds off",
+  "chat.sound_turn_off": "Turn chat sounds off",
+  "chat.sound_turn_on": "Turn chat sounds on"
 }

@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { ChatAlerts } from "@/components/chat/chat-sounds";
 import { Geist } from "next/font/google";
 import { Suspense } from "react";
 import { AuthModal } from "@/components/auth/auth-modal";
@@ -66,6 +67,7 @@ async function Shell({ children }: { children: React.ReactNode }) {
       </SiteChrome>
       {!data?.claims && <AuthModal providers={await getAuthProviders()} />}
       <SessionSync signedIn={!!data?.claims} />
+      {typeof data?.claims?.sub === "string" && <ChatAlerts me={data.claims.sub} />}
       <RegisterSW />
     </LocaleProvider>
   );

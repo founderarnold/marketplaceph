@@ -5,8 +5,10 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { chatChanged } from "@/app/actions/chat-inbox";
 import { setChatBlock } from "@/app/actions/engage";
+import { ChatSoundToggle, OPEN_CHAT } from "@/components/chat/chat-sounds";
 import { ReportButton } from "@/components/listing/engage-buttons";
 import { useT } from "@/lib/i18n/client";
+import { playChatSound } from "@/lib/chat-sound";
 import { scamHint } from "@/lib/scam-check";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
@@ -83,6 +85,12 @@ export function ChatThread({
     try { if (text.trim()) localStorage.setItem(draftKey, text); else localStorage.removeItem(draftKey); } catch { /* private mode */ }
   }, [draftKey, text]);
 
+  // This chat is open: the site-wide alert stays quiet for it (this screen plays its own sound).
+  useEffect(() => {
+    OPEN_CHAT.id = conversationId;
+    return () => { if (OPEN_CHAT.id === conversationId) OPEN_CHAT.id = null; };
+  }, [conversationId]);
+
   // Realtime: new messages in this conversation (RLS limits what the socket receives to participants).
   useEffect(() => {
     const markRead = () => (kind === "job" ? supabase.rpc("mark_job_thread_read", { p_thread: conversationId }) : supabase.rpc("mark_conversation_read", { p_conv: conversationId })).then(() => tellFlame.current());
@@ -101,7 +109,7 @@ export function ChatThread({
             next[i] = m;
             return next;
           });
-          if (m.sender_id !== me) markRead();
+          if (m.sender_id !== me) { markRead(); if (!m.is_system) playChatSound("message"); }
         },
       )
       .subscribe();
@@ -135,6 +143,7 @@ export function ChatThread({
       return setError(msg);
     }
     tellFlame.current();
+    playChatSound("sent");
     setMessages((prev) => {
       const i = prev.findIndex((x) => x.id === data.id || x.client_id === m.client_id);
       if (i < 0) return [...prev, data];
@@ -279,6 +288,12 @@ export function ChatThread({
             <button type="button" onClick={() => setConfirmBlock(true)} className="min-h-11 font-semibold text-muted-foreground underline">{t("chat.block", { name: other.name })}</button>
           )}
           <ReportButton targetType="user" targetId={other.id} userId={me} />
+          <ChatSoundToggle className="ml-auto" />
+        </div>
+      )}
+      {!other && (
+        <div className="flex justify-end border-t border-border px-3 py-1">
+          <ChatSoundToggle />
         </div>
       )}
     </div>
