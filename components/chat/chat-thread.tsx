@@ -3,6 +3,7 @@
 import { Send } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { chatChanged } from "@/app/actions/chat-inbox";
 import { setChatBlock } from "@/app/actions/engage";
 import { ReportButton } from "@/components/listing/engage-buttons";
 import { useT } from "@/lib/i18n/client";
@@ -65,6 +66,14 @@ export function ChatThread({
   const [confirmBlock, setConfirmBlock] = useState(false);
   const list = useRef<HTMLUListElement>(null);
   const draftKey = `mph_draft_${conversationId}`;
+  // One inbox (Phase 2): after a send or a read, let FLAME PH know so this chat's row there is right. Bunched up, so a
+  // burst of messages makes one call.
+  const flameTimer = useRef<number | undefined>(undefined);
+  const tellFlame = useRef(() => {});
+  tellFlame.current = () => {
+    window.clearTimeout(flameTimer.current);
+    flameTimer.current = window.setTimeout(() => { chatChanged(kind === "job" ? "job" : "shop", conversationId).catch(() => {}); }, 1500);
+  };
 
   // The half-written message stays on this phone until it is sent.
   useEffect(() => {
@@ -76,7 +85,7 @@ export function ChatThread({
 
   // Realtime: new messages in this conversation (RLS limits what the socket receives to participants).
   useEffect(() => {
-    const markRead = () => (kind === "job" ? supabase.rpc("mark_job_thread_read", { p_thread: conversationId }) : supabase.rpc("mark_conversation_read", { p_conv: conversationId })).then(() => {});
+    const markRead = () => (kind === "job" ? supabase.rpc("mark_job_thread_read", { p_thread: conversationId }) : supabase.rpc("mark_conversation_read", { p_conv: conversationId })).then(() => tellFlame.current());
     markRead();
     const channel = supabase
       .channel(`messages:${conversationId}`)
@@ -125,6 +134,7 @@ export function ChatThread({
       setMessages((prev) => prev.map((x) => (x.client_id === m.client_id ? { ...x, status: "failed" } : x)));
       return setError(msg);
     }
+    tellFlame.current();
     setMessages((prev) => {
       const i = prev.findIndex((x) => x.id === data.id || x.client_id === m.client_id);
       if (i < 0) return [...prev, data];

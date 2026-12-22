@@ -2892,5 +2892,7 @@
   "chat.block_yes": "Yes, block",
   "chat.block_explain": "Neither of you can send messages here. Order updates still arrive. They aren't told.",
   "chat.you_blocked": "You blocked {name}. Neither of you can send messages here.",
-  "chat.cant_reply": "You can't reply in this chat."
+  "chat.cant_reply": "You can't reply in this chat.",
+  "chat.all_on_flame": "All your chats on FLAME PH (MarketplacePH, NegosyoDepot, Manager's Pizza)",
+  "chat.all_unread": "{n} unread"
 }
