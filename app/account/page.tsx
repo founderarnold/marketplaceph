@@ -11,6 +11,7 @@ import { getT } from "@/lib/i18n/server";
 import { createClient } from "@/lib/supabase/server";
 import { isStaff } from "@/lib/roles";
 import { EcosystemPoints } from "@/components/layout/ecosystem-points";
+import { fetchShareOffers } from "@/lib/share-earn";
 
 export const metadata: Metadata = { title: "Account" };
 
@@ -19,9 +20,10 @@ async function AccountPageContent() {
   const supabase = await createClient();
   const { data: claims } = await supabase.auth.getClaims();
   const id = claims?.claims?.sub as string;
-  const [{ data: profile }, links] = await Promise.all([
+  const [{ data: profile }, links, share] = await Promise.all([
     supabase.from("profiles").select("display_name, locale, role, phone, sheet_public").eq("id", id).single(),
     loadProfileLinks(supabase, id),
+    fetchShareOffers(),
   ]);
 
   return (
@@ -32,7 +34,7 @@ async function AccountPageContent() {
       </p>
       <ProfileForm displayName={profile?.display_name ?? ""} locale={profile?.locale ?? "en"} sheetPublic={profile?.sheet_public ?? false} />
       <ProfileLinksForm initial={links} />
-      <EcosystemPoints t={t} full />
+      <EcosystemPoints t={t} full share={share} />
 
       <nav aria-label={t("account.shortcuts")} className="grid gap-2 sm:grid-cols-2">
         {[

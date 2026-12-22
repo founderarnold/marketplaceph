@@ -1,9 +1,12 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import { cookies } from "next/headers";
 import { z } from "zod";
 import { AFFILIATE_COOKIE } from "@/lib/affiliate";
+import { SHARE_COOKIE, isShareLink } from "@/lib/share-earn";
+import { sendShareSales } from "@/lib/share-earn-server";
 import { DISPUTE_REASONS, friendlyDbError } from "@/lib/orders";
 import { createClient } from "@/lib/supabase/server";
 
@@ -99,6 +102,12 @@ export async function placeOrder(input: z.input<typeof placeSchema>): Promise<R>
   if (aff) {
     const { data: attached } = await supabase.rpc("attach_affiliate", { p_order: data as string, p_code: aff });
     if (attached) jar.delete(AFFILIATE_COOKIE);
+  }
+  // Share and earn: remember the FLAME PH share link that brought this buyer (points only, sent when completed).
+  const share = jar.get(SHARE_COOKIE)?.value;
+  if (isShareLink(share)) {
+    const { data: kept } = await supabase.rpc("attach_share_link", { p_order: data as string, p_link: share });
+    if (kept) jar.delete(SHARE_COOKIE);
   }
   revalidatePath("/cart");
   return done(data as string);
@@ -196,6 +205,7 @@ export async function confirmReceived(orderId: string): Promise<R> {
   if (!uuid.safeParse(orderId).success) return { ok: false, error: "invalid" };
   const { supabase } = await me();
   const { error } = await supabase.rpc("confirm_received", { p_order: orderId });
+  if (!error) after(sendShareSales); // Share and earn: tell FLAME PH now (the daily job retries)
   return error ? fail(error.message) : done(orderId);
 }
 
@@ -203,6 +213,7 @@ export async function cancelOrder(orderId: string, reason?: string): Promise<R> 
   if (!uuid.safeParse(orderId).success) return { ok: false, error: "invalid" };
   const { supabase } = await me();
   const { error } = await supabase.rpc("cancel_order", { p_order: orderId, p_reason: reason?.slice(0, 300) });
+  if (!error) after(sendShareSales); // Share and earn: tell FLAME PH now (the daily job retries)
   return error ? fail(error.message) : done(orderId);
 }
 
@@ -212,6 +223,7 @@ export async function openDispute(orderId: string, reason: string, details: stri
   if (!p.success) return { ok: false, error: "invalid" };
   const { supabase } = await me();
   const { error } = await supabase.rpc("open_dispute", { p_order: p.data.id, p_reason: p.data.reason, p_details: p.data.details, p_paths: p.data.paths });
+  if (!error) after(sendShareSales); // Share and earn: tell FLAME PH now (the daily job retries)
   return error ? fail(error.message) : done(orderId);
 }
 
