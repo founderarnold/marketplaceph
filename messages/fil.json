@@ -2892,5 +2892,7 @@
   "chat.block_yes": "Oo, i-block",
   "chat.block_explain": "Hindi na kayo makakapagpadala ng mensahe dito. Darating pa rin ang order updates. Hindi siya sasabihan.",
   "chat.you_blocked": "Na-block mo si {name}. Hindi na kayo makakapagpadala ng mensahe dito.",
-  "chat.cant_reply": "Hindi ka makakasagot sa chat na ito."
+  "chat.cant_reply": "Hindi ka makakasagot sa chat na ito.",
+  "chat.all_on_flame": "Lahat ng chat mo sa FLAME PH (MarketplacePH, NegosyoDepot, Manager's Pizza)",
+  "chat.all_unread": "{n} hindi pa nababasa"
 }

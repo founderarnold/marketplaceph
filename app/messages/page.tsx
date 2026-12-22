@@ -7,6 +7,7 @@ import { getT } from "@/lib/i18n/server";
 import { imageUrl } from "@/lib/images";
 import { createClient } from "@/lib/supabase/server";
 import { ToolGuide } from "@/components/sell/tool-guide";
+import { flameUnread } from "@/lib/chat-inbox-server";
 
 export const metadata: Metadata = { title: "Messages" };
 
@@ -15,6 +16,9 @@ async function InboxPageContent() {
   const supabase = await createClient();
   const { data: claims } = await supabase.auth.getClaims();
   const me = claims?.claims?.sub as string;
+  // One inbox (FLAME PH Chat, Phase 2): unread chats on every FLAME PH site, for the "All your chats" link.
+  const flameSub = (claims?.claims?.app_metadata as { flame_sub?: unknown } | undefined)?.flame_sub;
+  const allUnreadP = flameUnread(typeof flameSub === "string" ? flameSub : null);
 
   // Name my conversations explicitly (as buyer, or as owner of my stores) so the database uses its indexes
   // instead of checking every conversation on the site against the access rule.
@@ -37,10 +41,17 @@ async function InboxPageContent() {
   const { data: buyers } = buyerIds.length ? await supabase.from("public_profiles").select("id, display_name").in("id", buyerIds) : { data: [] };
   const buyerName = new Map((buyers ?? []).map((b) => [b.id, b.display_name]));
 
+  const allUnread = await allUnreadP;
   return (
     <div className="mx-auto max-w-2xl space-y-4">
       <h1 className="text-2xl font-extrabold text-brand-dark">{t("nav.messages")}</h1>
       <p className="text-sm text-muted-foreground">{t("chat.inbox_hint")}</p>
+      {typeof flameSub === "string" && (
+        <a href="https://www.flameph.org/messages" className="flex min-h-11 items-center justify-between gap-2 rounded-2xl border border-border bg-white px-4 py-2 text-sm font-semibold text-brand hover:bg-muted">
+          <span>{t("chat.all_on_flame")}</span>
+          {allUnread > 0 && <span className="grid h-6 min-w-6 place-items-center rounded-full bg-accent px-1.5 text-xs font-bold text-brand-dark" aria-label={t("chat.all_unread", { n: allUnread })}>{allUnread > 99 ? "99+" : allUnread}</span>}
+        </a>
+      )}
       <ToolGuide toolKey="messages" t={t} open={(convos ?? []).length === 0} />
       {(convos ?? []).length === 0 ? (
         <p className="rounded-2xl bg-muted p-8 text-center text-muted-foreground">{t("chat.empty")}</p>
