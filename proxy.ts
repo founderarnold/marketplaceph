@@ -2,6 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { LINK_COOKIE, SESSION_CHECK_SECONDS, SSO_COOKIE, hostCookie, hubCall, readLink, signLink } from "@/lib/flame-sso";
 import { SESSION_ENDED_COOKIE, sessionEndedCookie } from "@/lib/session-ended";
+import { SHARE_COOKIE, SHARE_COOKIE_DAYS, isShareLink } from "@/lib/share-earn";
 
 // Routes that need a signed-in user. (Real authorization is enforced by RLS and in server code;
 // this is only an optimistic redirect.)
@@ -81,6 +82,10 @@ export async function proxy(request: NextRequest) {
     url.search = `?next=${encodeURIComponent(path + request.nextUrl.search)}`;
     return ended(NextResponse.redirect(url));
   }
+  // Share and earn (FLAME PH): a visitor who came through a member's share link keeps its code for 30 days, so an order
+  // placed here can reward that member with points once it is completed (see lib/share-earn.ts). First-party, httpOnly.
+  const fse = request.nextUrl.searchParams.get("fse");
+  if (isShareLink(fse)) response.cookies.set(SHARE_COOKIE, fse, { maxAge: SHARE_COOKIE_DAYS * 86_400, path: "/", sameSite: "lax", httpOnly: true, secure: process.env.NODE_ENV === "production" });
   return signedIn ? response : ended(response);
 }
 

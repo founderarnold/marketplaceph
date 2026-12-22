@@ -2767,6 +2767,9 @@ isOneToOne: false
 "attach_affiliate":
 { Args: { "p_code": string,"p_order": string }; Returns: boolean
                            },
+"attach_share_link":
+{ Args: { "p_link": string,"p_order": string }; Returns: boolean
+                           },
 "bump_listing_view":
 { Args: { "p_listing": string }; Returns: undefined
                            },
@@ -3039,6 +3042,14 @@ isOneToOne: false
 "run_due_reminders":
 { Args: Record<PropertyKey, never>; Returns: {
               "follow_ups_sent": number,"self_sent": number,"sms_queued": number
+            }[]
+                           },
+"share_sale_sent":
+{ Args: { "p_final": boolean,"p_kind": string,"p_order": string,"p_result": string }; Returns: undefined
+                           },
+"share_sales_due":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "buyer_id": string,"completed_at": string | null,"kind": string,"link": string,"order_id": string
             }[]
                            },
 "save_follow_up_rule":
