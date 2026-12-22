@@ -1,4 +1,5 @@
 import { PageSkeleton } from "@/components/layout/page-skeleton";
+import { ChatSoundToggle } from "@/components/chat/chat-sounds";
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -45,7 +46,10 @@ async function InboxPageContent() {
   return (
     <div className="mx-auto max-w-2xl space-y-4">
       <h1 className="text-2xl font-extrabold text-brand-dark">{t("nav.messages")}</h1>
-      <p className="text-sm text-muted-foreground">{t("chat.inbox_hint")}</p>
+      <div className="flex items-start justify-between gap-2">
+        <p className="text-sm text-muted-foreground">{t("chat.inbox_hint")}</p>
+        <ChatSoundToggle className="-my-2 shrink-0" />
+      </div>
       {typeof flameSub === "string" && (
         <a href="https://www.flameph.org/messages" className="flex min-h-11 items-center justify-between gap-2 rounded-2xl border border-border bg-white px-4 py-2 text-sm font-semibold text-brand hover:bg-muted">
           <span>{t("chat.all_on_flame")}</span>
