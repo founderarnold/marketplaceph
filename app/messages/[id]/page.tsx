@@ -4,7 +4,9 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { z } from "zod";
 import { ProposeDealForm } from "@/components/deals/deal-forms";
-import { ChatThread } from "@/components/chat/chat-thread";
+import { CHAT_COLS, CHAT_COLS_V3, ChatThread, type ChatMessage } from "@/components/chat/chat-thread";
+import type { Reaction } from "@/components/chat/chat-extras";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { priceLabel } from "@/lib/format";
 import { getT } from "@/lib/i18n/server";
 import { firstThumb } from "@/lib/images";
@@ -38,12 +40,18 @@ async function Thread({ params }: Pick<PageProps<"/messages/[id]">, "params">) {
     .maybeSingle();
   if (!convo) notFound();
 
-  const { data: msgs } = await supabase
-    .from("messages")
-    .select("id, sender_id, body, created_at, read_at, is_system, system_kind, system_link")
-    .eq("conversation_id", id)
+  // Phase 3 (20261224000001): replies, edits and files. Before that update these columns are missing: read again with
+  // the older columns, and the screen works as before without the extras.
+  const db = supabase as unknown as SupabaseClient;
+  const v3 = await db.from("messages").select(CHAT_COLS_V3).eq("conversation_id", id)
     .order("created_at", { ascending: false }) // newest 200, shown oldest-first
     .limit(200);
+  const comforts = !v3.error;
+  const msgs = (comforts ? v3.data : (await db.from("messages").select(CHAT_COLS).eq("conversation_id", id)
+    .order("created_at", { ascending: false }).limit(200)).data) as ChatMessage[] | null;
+  const { data: reacts } = comforts
+    ? await db.from("chat_reactions").select("message_id, user_id, emoji").eq("conversation_id", id).limit(1000)
+    : { data: null };
 
   const iAmSeller = convo.stores.owner_id === me;
   let title = convo.stores.name;
@@ -92,7 +100,8 @@ async function Thread({ params }: Pick<PageProps<"/messages/[id]">, "params">) {
         </Link>
       )}
       <ChatThread conversationId={convo.id} me={me} initial={(msgs ?? []).reverse()}
-        other={{ id: otherId, name: title, iBlocked: !!myBlock, blocked: eitherBlock === true }} />
+        other={{ id: otherId, name: title, iBlocked: !!myBlock, blocked: eitherBlock === true }}
+        comforts={comforts} initialReactions={(reacts ?? []) as Reaction[]} />
       {!iAmSeller && (
         <section aria-labelledby="next-h" className="rounded-2xl border border-border bg-white p-3">
           <h2 id="next-h" className="text-sm font-bold text-brand-dark">{t("chat.next_title")}</h2>
