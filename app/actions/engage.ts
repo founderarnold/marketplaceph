@@ -98,3 +98,19 @@ export async function submitReport(input: z.input<typeof reportSchema>): Promise
   }
   return { ok: true };
 }
+
+/**
+ * Block or unblock someone from inside a chat (FLAME PH Chat, Phase 1). While blocked, neither side can send new chat
+ * messages to the other (the database refuses them); order and job update cards still arrive. They are not told.
+ */
+export async function setChatBlock(otherId: string, on: boolean): Promise<ActionResult> {
+  const parsed = z.uuid().safeParse(otherId);
+  if (!parsed.success) return { ok: false, error: "invalid" };
+  const { supabase, userId } = await currentUserId();
+  if (!userId) return { ok: false, error: "auth" };
+  if (userId === parsed.data) return { ok: false, error: "self" };
+  const { error } = on
+    ? await supabase.from("user_blocks").upsert({ blocker_id: userId, blocked_id: parsed.data }, { onConflict: "blocker_id,blocked_id", ignoreDuplicates: true })
+    : await supabase.from("user_blocks").delete().eq("blocker_id", userId).eq("blocked_id", parsed.data);
+  return error ? { ok: false, error: "failed" } : { ok: true };
+}

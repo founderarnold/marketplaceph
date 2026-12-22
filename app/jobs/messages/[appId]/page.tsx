@@ -40,6 +40,11 @@ async function Thread({ params }: Pick<PageProps<"/jobs/messages/[appId]">, "par
   const { data: prof } = iAmEmployer ? await supabase.from("job_profiles").select("full_name").eq("user_id", app.applicant_id).maybeSingle() : { data: null };
   const title = iAmEmployer ? (prof?.full_name ?? t("job.msg.applicant")) : app.job_posts.company_name;
 
+  const otherId = iAmEmployer ? app.applicant_id : app.job_posts.owner_id;
+  const [{ data: myBlock }, { data: eitherBlock }] = await Promise.all([
+    supabase.from("user_blocks").select("blocked_id").eq("blocker_id", me).eq("blocked_id", otherId).maybeSingle(),
+    supabase.rpc("is_blocked_between", { a: me, b: otherId }),
+  ]);
   const { data: msgs } = await supabase.from("job_messages").select("id, sender_id, body, created_at, read_at, is_system, system_kind, system_link").eq("thread_id", threadId).order("created_at", { ascending: false }).limit(200); // newest 200, shown oldest-first
 
   return (
@@ -55,7 +60,8 @@ async function Thread({ params }: Pick<PageProps<"/jobs/messages/[appId]">, "par
       {app.status === "withdrawn" ? (
         <p className="rounded-xl bg-danger-soft p-3 text-sm font-semibold text-danger">{t("job.msg.withdrawn")}</p>
       ) : (
-        <ChatThread conversationId={threadId} me={me} initial={(msgs ?? []).reverse()} kind="job" />
+        <ChatThread conversationId={threadId} me={me} initial={(msgs ?? []).reverse()} kind="job"
+          other={{ id: otherId, name: title, iBlocked: !!myBlock, blocked: eitherBlock === true }} />
       )}
       <p className="text-xs text-muted-foreground">{t("job.msg.safety")}</p>
     </div>

@@ -2880,5 +2880,17 @@
   "guide.b2b_leader_cta": "Tungkol sa chapter building",
   "guide.compact_title": "Ang MarketplacePH ay para sa retail",
   "guide.compact_body": "Bumili at magbenta ng isa o ilang piraso, para sa'yo, sa pamilya mo o sa mga mamimili malapit sa'yo.",
-  "guide.b2b_body_short": "Nasa NegosyoDepot ang bulk buying requirements na may presyo ayon sa dami, mga supplier, group orders at franchises. Parehong FLAME PH account."
+  "guide.b2b_body_short": "Nasa NegosyoDepot ang bulk buying requirements na may presyo ayon sa dami, mga supplier, group orders at franchises. Parehong FLAME PH account.",
+  "chat.sending": "Ipinapadala…",
+  "chat.sent": "Naipadala",
+  "chat.not_sent": "Hindi naipadala",
+  "chat.retry": "Subukan ulit",
+  "chat.scam_payment": "Mag-ingat: magbayad lang sa opisyal na order sa MarketplacePH, o cash on delivery. Huwag magpadala ng pera sa number o account na binigay sa chat hangga't hindi mo natitiyak kung kanino ito.",
+  "chat.scam_secret": "Huwag ibigay kaninuman ang one-time code (OTP), PIN, CVV o password. Hindi ito hinihingi ng MarketplacePH o ng tunay na seller sa chat.",
+  "chat.block": "I-block si {name}",
+  "chat.unblock": "I-unblock si {name}",
+  "chat.block_yes": "Oo, i-block",
+  "chat.block_explain": "Hindi na kayo makakapagpadala ng mensahe dito. Darating pa rin ang order updates. Hindi siya sasabihan.",
+  "chat.you_blocked": "Na-block mo si {name}. Hindi na kayo makakapagpadala ng mensahe dito.",
+  "chat.cant_reply": "Hindi ka makakasagot sa chat na ito."
 }

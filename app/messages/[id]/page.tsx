@@ -52,6 +52,13 @@ async function Thread({ params }: Pick<PageProps<"/messages/[id]">, "params">) {
     title = buyer?.display_name ?? t("chat.buyer");
   }
   const listing = convo.listings;
+  // Block and Report the person on the other side (FLAME PH Chat, Phase 1). Before that database update these reads
+  // fail quietly and the chat works as before.
+  const otherId = iAmSeller ? convo.buyer_id : convo.stores.owner_id;
+  const [{ data: myBlock }, { data: eitherBlock }] = await Promise.all([
+    supabase.from("user_blocks").select("blocked_id").eq("blocker_id", me).eq("blocked_id", otherId).maybeSingle(),
+    supabase.rpc("is_blocked_between", { a: me, b: otherId }),
+  ]);
 
   return (
     <div className="mx-auto max-w-2xl space-y-3">
@@ -84,7 +91,8 @@ async function Thread({ params }: Pick<PageProps<"/messages/[id]">, "params">) {
           {t("chat.buyer_sheet")}
         </Link>
       )}
-      <ChatThread conversationId={convo.id} me={me} initial={(msgs ?? []).reverse()} />
+      <ChatThread conversationId={convo.id} me={me} initial={(msgs ?? []).reverse()}
+        other={{ id: otherId, name: title, iBlocked: !!myBlock, blocked: eitherBlock === true }} />
       {!iAmSeller && (
         <section aria-labelledby="next-h" className="rounded-2xl border border-border bg-white p-3">
           <h2 id="next-h" className="text-sm font-bold text-brand-dark">{t("chat.next_title")}</h2>
