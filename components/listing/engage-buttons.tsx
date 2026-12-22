@@ -78,7 +78,7 @@ export function ShareButton({ title }: { title: string }) {
   );
 }
 
-export function ReportButton({ targetType, targetId, userId }: { targetType: "listing" | "store"; targetId: string; userId?: string | null }) {
+export function ReportButton({ targetType, targetId, userId }: { targetType: "listing" | "store" | "user" | "message"; targetId: string; userId?: string | null }) {
   const { t } = useT();
   const [open, setOpen] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);

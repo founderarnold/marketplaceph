@@ -2880,5 +2880,17 @@
   "guide.b2b_leader_cta": "About chapter building",
   "guide.compact_title": "MarketplacePH is for retail",
   "guide.compact_body": "Buy and sell one piece or a few, for yourself, your family or shoppers near you.",
-  "guide.b2b_body_short": "Bulk buying requirements with prices by quantity, suppliers, group orders and franchises are on NegosyoDepot. Same FLAME PH account."
+  "guide.b2b_body_short": "Bulk buying requirements with prices by quantity, suppliers, group orders and franchises are on NegosyoDepot. Same FLAME PH account.",
+  "chat.sending": "Sending…",
+  "chat.sent": "Sent",
+  "chat.not_sent": "Not sent",
+  "chat.retry": "Retry",
+  "chat.scam_payment": "Be careful: pay only through the official order on MarketplacePH, or cash on delivery. Never send money to a number or account given in chat unless you have checked who it belongs to.",
+  "chat.scam_secret": "Never share a one-time code (OTP), PIN, CVV or password with anyone. MarketplacePH and real sellers never ask for these in chat.",
+  "chat.block": "Block {name}",
+  "chat.unblock": "Unblock {name}",
+  "chat.block_yes": "Yes, block",
+  "chat.block_explain": "Neither of you can send messages here. Order updates still arrive. They aren't told.",
+  "chat.you_blocked": "You blocked {name}. Neither of you can send messages here.",
+  "chat.cant_reply": "You can't reply in this chat."
 }

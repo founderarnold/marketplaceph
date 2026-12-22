@@ -1137,16 +1137,28 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
-                },"job_messages": {
+                },"user_blocks": {
                   Row: {
-                    "body": string,"created_at": string,"id": string,"is_system": boolean,"read_at": string | null,"sender_id": string,"system_kind": string | null,"system_link": string | null,"thread_id": string
+                    "blocked_id": string,"blocker_id": string,"created_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "body": string,"created_at"?: string,"id"?: string,"is_system"?: boolean,"read_at"?: string | null,"sender_id": string,"system_kind"?: string | null,"system_link"?: string | null,"thread_id": string
+                    "blocked_id": string,"blocker_id": string,"created_at"?: string
                   }
                   Update: {
-                    "body"?: string,"created_at"?: string,"id"?: string,"is_system"?: boolean,"read_at"?: string | null,"sender_id"?: string,"system_kind"?: string | null,"system_link"?: string | null,"thread_id"?: string
+                    "blocked_id"?: string,"blocker_id"?: string,"created_at"?: string
+                  }
+                  Relationships: []
+                },"job_messages": {
+                  Row: {
+                    "body": string,"client_id": string | null,"created_at": string,"id": string,"is_system": boolean,"read_at": string | null,"sender_id": string,"system_kind": string | null,"system_link": string | null,"thread_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "body": string,"client_id"?: string | null,"created_at"?: string,"id"?: string,"is_system"?: boolean,"read_at"?: string | null,"sender_id": string,"system_kind"?: string | null,"system_link"?: string | null,"thread_id": string
+                  }
+                  Update: {
+                    "body"?: string,"client_id"?: string | null,"created_at"?: string,"id"?: string,"is_system"?: boolean,"read_at"?: string | null,"sender_id"?: string,"system_kind"?: string | null,"system_link"?: string | null,"thread_id"?: string
                   }
                   Relationships: [
                     {
@@ -1457,14 +1469,14 @@ isOneToOne: false
                   ]
                 },"messages": {
                   Row: {
-                    "body": string | null,"conversation_id": string,"created_at": string,"id": string,"image_path": string | null,"is_system": boolean,"read_at": string | null,"sender_id": string,"system_kind": string | null,"system_link": string | null
+                    "body": string | null,"client_id": string | null,"conversation_id": string,"created_at": string,"id": string,"image_path": string | null,"is_system": boolean,"read_at": string | null,"sender_id": string,"system_kind": string | null,"system_link": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "body"?: string | null,"conversation_id": string,"created_at"?: string,"id"?: string,"image_path"?: string | null,"is_system"?: boolean,"read_at"?: string | null,"sender_id": string,"system_kind"?: string | null,"system_link"?: string | null
+                    "body"?: string | null,"client_id"?: string | null,"conversation_id": string,"created_at"?: string,"id"?: string,"image_path"?: string | null,"is_system"?: boolean,"read_at"?: string | null,"sender_id": string,"system_kind"?: string | null,"system_link"?: string | null
                   }
                   Update: {
-                    "body"?: string | null,"conversation_id"?: string,"created_at"?: string,"id"?: string,"image_path"?: string | null,"is_system"?: boolean,"read_at"?: string | null,"sender_id"?: string,"system_kind"?: string | null,"system_link"?: string | null
+                    "body"?: string | null,"client_id"?: string | null,"conversation_id"?: string,"created_at"?: string,"id"?: string,"image_path"?: string | null,"is_system"?: boolean,"read_at"?: string | null,"sender_id"?: string,"system_kind"?: string | null,"system_link"?: string | null
                   }
                   Relationships: [
                     {
@@ -2909,6 +2921,9 @@ isOneToOne: false
                            },
 "is_admin":
 { Args: Record<PropertyKey, never>; Returns: boolean
+                           },
+"is_blocked_between":
+{ Args: { "a": string; "b": string }; Returns: boolean
                            },
 "is_conversation_participant":
 { Args: { "p_conv": string }; Returns: boolean
