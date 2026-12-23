@@ -9,6 +9,7 @@ import { BottomNav } from "@/components/layout/bottom-nav";
 import { AnnouncementBar } from "@/components/layout/announcement-bar";
 import { Footer, Header } from "@/components/layout/header";
 import { RegisterSW } from "@/components/layout/register-sw";
+import { NewVersionReload } from "@/components/layout/new-version-reload";
 import { SiteChrome } from "@/components/layout/site-chrome";
 import { LocaleProvider } from "@/lib/i18n/client";
 import { getT } from "@/lib/i18n/server";
@@ -69,6 +70,7 @@ async function Shell({ children }: { children: React.ReactNode }) {
       <SessionSync signedIn={!!data?.claims} />
       {typeof data?.claims?.sub === "string" && <ChatAlerts me={data.claims.sub} />}
       <RegisterSW />
+      <NewVersionReload />
     </LocaleProvider>
   );
 }
