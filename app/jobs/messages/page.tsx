@@ -7,6 +7,8 @@ import { buttonClass } from "@/components/ui/button";
 import { timeAgo } from "@/lib/format";
 import { getT } from "@/lib/i18n/server";
 import { createClient } from "@/lib/supabase/server";
+import { syncMyChats } from "@/lib/chat-inbox-server";
+import { after } from "next/server";
 
 export const metadata: Metadata = { title: "Job messages" };
 
@@ -24,6 +26,8 @@ async function JobMessagesPageContent() {
     .order("last_message_at", { ascending: false })
     .limit(50);
   const ids = (threads ?? []).map((x) => x.id);
+  // One inbox: after the list is sent, put this member's own counts on FLAME PH right (owner, 23 Dec 2026).
+  if (typeof (claims?.claims?.app_metadata as { flame_sub?: unknown } | undefined)?.flame_sub === "string") after(() => syncMyChats(me, "job", ids));
   const { data: recent } = ids.length
     ? await supabase.from("job_messages").select("thread_id, sender_id, body, created_at, read_at, is_system, system_kind").in("thread_id", ids).order("created_at", { ascending: false }).limit(300)
     : { data: [] };

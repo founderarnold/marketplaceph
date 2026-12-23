@@ -30,7 +30,8 @@ describe("one inbox: the row FLAME PH shows", () => {
 
 describe("one inbox: wiring", () => {
   it("reports after a send or a read, only for people in the chat, never the message text", () => {
-    const action = read("app/actions/chat-inbox.ts");
+    // A plain POST since 23 Dec 2026, so the browser can send it with keepalive and it survives leaving the page.
+    const action = read("app/api/chat/changed/route.ts");
     expect(action).toMatch(/from\("conversations"\)\.select\("id"\)\.eq\("id", id\)/); // the database's access rules decide
     expect(action).toMatch(/after\(\(\) => reportChat\(kind, id\)\)/);
     const server = read("lib/chat-inbox-server.ts");
@@ -38,7 +39,20 @@ describe("one inbox: wiring", () => {
     expect(server).toMatch(/select\("created_at"\)/);
     expect(server).not.toMatch(/select\("[^"]*body/);
     const chat = read("components/chat/chat-thread.tsx");
-    expect(chat).toMatch(/chatChanged\(kind === "job" \? "job" : "shop", conversationId\)/);
+    expect(chat).toMatch(/tellFlameNow\(kind === "job" \? "job" : "shop", conversationId\)/);
+  });
+  it("counts on FLAME PH go down at once and stay right (owner, 23 Dec 2026)", () => {
+    const chat = read("components/chat/chat-thread.tsx");
+    expect(chat).toMatch(/fetch\("\/api\/chat\/changed", \{ method: "POST", keepalive: true/); // survives leaving the page
+    expect(chat).toMatch(/\.then\(\(\) => tellFlame\.current\(true\)\)/); // a read is sent at once, not after 1.5 s
+    expect(chat).toMatch(/window\.addEventListener\("pagehide", flush\)/); // a waiting send goes when the page is left
+    const server = read("lib/chat-inbox-server.ts");
+    expect(server).toMatch(/export async function syncMyChats\(userId: string, kind: ChatKind, ids: string\[\]\)/);
+    expect(server).toMatch(/ids\.slice\(0, 20\)/);
+    expect(server).toMatch(/onlyUser \? all\.filter\(\(s\) => s\.userId === onlyUser\) : all/); // only the member's own side
+    expect(read("app/messages/page.tsx")).toMatch(/after\(\(\) => syncMyChats\(me, "shop", ids\)\)/);
+    expect(read("app/jobs/messages/page.tsx")).toMatch(/after\(\(\) => syncMyChats\(me, "job", ids\)\)/);
+    expect(read("app/actions/jobs-companion.ts")).toMatch(/after\(\(\) => reportChat\("job", threadId as string\)\)/);
   });
   it("messages page links to all chats on FLAME PH, in both languages", () => {
     expect(read("app/messages/page.tsx")).toMatch(/https:\/\/www\.flameph\.org\/messages/);
