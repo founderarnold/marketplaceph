@@ -432,7 +432,7 @@ export function ChatThread({
         </div>
       )}
       {canSend ? (
-        <form onSubmit={send} className="flex items-end gap-2 border-t border-border p-2">
+        <form onSubmit={send} className="relative flex items-end gap-2 border-t border-border p-2">
           {extras && !editing && !recording && (
             <>
               <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,application/pdf" className="sr-only" tabIndex={-1} aria-hidden onChange={onPick} />

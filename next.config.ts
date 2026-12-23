@@ -41,8 +41,9 @@ const securityHeaders = [
   { key: "X-Frame-Options", value: "DENY" }, // older browsers' version of frame-ancestors 'none'
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-  // The site never needs these device features; deny them so injected content can't ask for them either.
-  { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()" },
+  // Deny device features the site never needs, so injected content can't ask for them either. The microphone is
+  // allowed for this site only (owner, 23 Dec 2026): voice notes in chat. "microphone=()" had blocked them on every page.
+  { key: "Permissions-Policy", value: "camera=(), microphone=(self), geolocation=(), payment=(), usb=(), interest-cohort=()" },
   { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
 ];
 
