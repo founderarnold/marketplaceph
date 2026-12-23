@@ -4,7 +4,10 @@
 // No MarketplacePH database. No server import here, so the tests can load it.
 // Full screen since 22 Dec 2026 (owner: "like Facebook's"): lib/story-viewer.js is an exact copy of
 // flameph-web2/src/lib/story-viewer.js, so every FLAME PH site looks and works the same. Each member can have several
-// stories (`items`) with FLAME PH's background sounds; reactions and replies hand over to flameph.org's story page.
+// stories (`items`) with FLAME PH's background sounds.
+// Since 23 Dec 2026 (owner: stories must work like flameph.org's, with no flameph.org screen popping up) a heart or a
+// reply is sent by this site's server to flameph.org's (app/actions/stories.ts); the member stays here.
+// The list is cached on this server (lib/ecosystem-stories-server.ts) and a failed read is tried again from the page.
 
 export const STORIES_SITE = "marketplaceph";
 export const STORIES_API = `https://www.flameph.org/api/ecosystem/stories?site=${STORIES_SITE}`;
@@ -64,12 +67,12 @@ export function storyHandoff(item: Pick<StoryItem, "storyUrl">, said = ""): stri
   return t ? `${item.storyUrl}${item.storyUrl.includes("?") ? "&" : "?"}say=${encodeURIComponent(t)}` : item.storyUrl;
 }
 
-/** Reads the shared stories on the server (cached 2 minutes). Never throws: an empty list if FLAME PH can't be reached. */
-export async function fetchSharedStories(): Promise<SharedStory[]> {
-  try {
-    const r = await fetch(STORIES_API, { next: { revalidate: 120 }, signal: AbortSignal.timeout(2500) });
-    return r.ok ? cleanStories(await r.json()) : [];
-  } catch {
-    return [];
-  }
+/** The story's FLAME PH post: the part of its id before ":" (which photo of the post). */
+export const storyPostId = (item: Pick<StoryItem, "id">) => item.id.split(":")[0];
+
+/** One read of FLAME PH's list. Throws when FLAME PH can't be reached, so a failure is never kept as "no stories". */
+export async function loadSharedStories(waitMs = 4000): Promise<SharedStory[]> {
+  const r = await fetch(STORIES_API, { cache: "no-store", signal: AbortSignal.timeout(waitMs) });
+  if (!r.ok) throw new Error(`stories ${r.status}`);
+  return cleanStories(await r.json());
 }

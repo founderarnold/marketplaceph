@@ -14,6 +14,7 @@ import { AttachmentView, MessageMenu, ReactionChips, ReplyQuote, VoiceRecorder, 
 import { scamHint } from "@/lib/scam-check";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
+import { CHAT_COLS, CHAT_COLS_V3 } from "@/lib/chat-columns";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 /** "3:45 PM" today, "Oct 12, 3:45 PM" on older days. */
@@ -49,9 +50,6 @@ export type ChatMessage = {
 };
 type Pending = { blob: Blob; kind: AttachmentKind; name: string | null; seconds: number | null; localUrl: string };
 
-/** Message columns this screen reads; with replies, edits and files once Phase 3 is on the database (shop chats). */
-export const CHAT_COLS = "id, sender_id, body, created_at, read_at, is_system, system_kind, system_link, client_id";
-export const CHAT_COLS_V3 = `${CHAT_COLS}, image_path, reply_to, edited_at, removed_at, attachment_kind, attachment_name, attachment_seconds`;
 const HINTS: Record<string, string> = { attachment_missing: "chat.err_attachment", edit_too_late: "chat.err_edit_late", under_review: "chat.err_under_review", not_found: "common.error", empty: "common.error" };
 
 const newId = () => (typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID()

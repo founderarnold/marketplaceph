@@ -2941,5 +2941,15 @@
   "chat.search": "Hanapin",
   "chat.search_found": "Nakita sa {n} mensahe",
   "chat.search_none": "Walang nakita para sa \"{q}\"",
-  "chat.search_clear": "Burahin ang paghahanap"
+  "chat.search_clear": "Burahin ang paghahanap",
+  "eco.stories_loading": "Nilo-load ang mga story ng FLAME PH members…",
+  "eco.story_signin": "Mag-sign in muna para mag-react o mag-reply.",
+  "eco.story_flame": "Mag-sign in gamit ang FLAME PH account mo para mag-react o mag-reply sa stories.",
+  "eco.story_failed": "Hindi naipadala. Pakisuri ang koneksyon at subukan ulit.",
+  "eco.story_blocked": "Hindi ka puwedeng mag-react o mag-reply sa member na ito.",
+  "eco.story_slow_down": "Masyadong mabilis ang pag-reply mo. Maghintay ng ilang minuto.",
+  "eco.story_words": "May salita sa reply mo na hindi pinapayagan ng FLAME PH. Pakipalitan.",
+  "eco.story_gone": "Wala na ang story na ito.",
+  "eco.story_off": "Naka-pause muna ang story replies. Subukan ulit mamaya.",
+  "eco.story_sent": "Naipadala kay {name} sa FLAME PH Messages"
 }

@@ -62,3 +62,36 @@ describe("shared stories from FLAME PH", () => {
     expect((en as Record<string, string>)["eco.next_move"]).toBe("What's your next move?");
   });
 });
+
+// Owner, 23 Dec 2026: the Stories row and "What's your next move?" were often missing, and story hearts and replies
+// opened flameph.org. Now: the list is cached and retried, the next-move bar never waits, and hearts and replies are
+// sent server-to-server so the member stays on MarketplacePH.
+describe("stories that are always there and work in place", () => {
+  it("caches FLAME PH's list for 2 minutes, never keeps a failure, and retries from the page", () => {
+    const s = read("lib/ecosystem-stories-server.ts");
+    expect(s).toMatch(/"use cache";\s*cacheLife\(\{ stale: 60, revalidate: 120, expire: 3600 \}\)/);
+    expect(read("lib/ecosystem-stories.ts")).toMatch(/if \(!r\.ok\) throw new Error/);
+    const c = read("components/home/ecosystem-stories.tsx");
+    expect(c).toMatch(/fetch\("\/api\/ecosystem-stories"/);
+    expect(read("app/api/ecosystem-stories/route.ts")).toMatch(/await connection\(\)/);
+  });
+  it("shows the next-move bar at once; only the Stories row waits, behind a same-size placeholder", () => {
+    const top = read("components/home/ecosystem-top.tsx");
+    expect(top.indexOf('data-home="next-move"')).toBeLessThan(top.indexOf("<Suspense"));
+    expect(top).toMatch(/<Suspense fallback=\{<StoriesPlaceholder/);
+    expect(read("components/home/business-home.tsx")).not.toMatch(/<Suspense fallback=\{null\}><EcosystemTop/);
+  });
+  it("hearts and replies go to flameph.org's server, signed, for the member's own FLAME PH account only", () => {
+    const a = read("app/actions/stories.ts");
+    expect(a).toMatch(/hubCall<[^>]+>\("\/api\/ecosystem\/story-actions", "story-action", \{ sub: link\.sub/);
+    expect(a).toMatch(/if \(!link \|\| link\.uid !== uid\) return "flame";/);
+    expect(a).toMatch(/z\.string\(\)\.trim\(\)\.min\(1\)\.max\(500\)/);
+    const c = read("components/home/ecosystem-stories.tsx");
+    expect(c).toMatch(/react: async/);
+    expect(c).toMatch(/reply: async/);
+    expect(c).not.toMatch(/handoff:/); // no hand-over to flameph.org any more
+    const v = read("lib/story-viewer.js");
+    expect(v).toMatch(/function handsOver\(o\) \{ return o\.mode === "partner" && typeof o\.reply !== "function"; \}/);
+    expect(v).toMatch(/a\.target = "_blank"; a\.rel = "noopener"/);
+  });
+});

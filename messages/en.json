@@ -2941,5 +2941,15 @@
   "chat.search": "Search",
   "chat.search_found": "Found in {n} messages",
   "chat.search_none": "Nothing found for \"{q}\"",
-  "chat.search_clear": "Clear search"
+  "chat.search_clear": "Clear search",
+  "eco.stories_loading": "Loading stories from FLAME PH members…",
+  "eco.story_signin": "Please sign in to react or reply.",
+  "eco.story_flame": "Sign in with your FLAME PH account to react or reply to stories.",
+  "eco.story_failed": "Not sent. Please check your connection and try again.",
+  "eco.story_blocked": "You can't react or reply to this member.",
+  "eco.story_slow_down": "You're replying very fast. Please wait a few minutes.",
+  "eco.story_words": "Your reply has words FLAME PH doesn't allow. Please change it.",
+  "eco.story_gone": "This story is no longer available.",
+  "eco.story_off": "Story replies are paused for now. Please try again later.",
+  "eco.story_sent": "Sent to {name} in FLAME PH Messages"
 }

@@ -24,12 +24,14 @@ import { buttonClass } from "@/components/ui/button";
 import { timeAgo, todayPH } from "@/lib/format";
 import { getT } from "@/lib/i18n/server";
 import { JOB_SLUG, jobPath, salaryLabel } from "@/lib/jobs";
-import { createClient, createPublicClient } from "@/lib/supabase/server";
+import { createClient } from "@/lib/supabase/server";
 import { JobsTracker } from "@/components/jobs2/tracker";
 import { QuickApply, type BasicProfile } from "@/components/jobs/quick-apply";
 import { ApplicantTips } from "@/components/jobs/applicant-tips";
 import { getLocations } from "@/lib/data";
 import { isOn } from "@/lib/flags";
+import { jobShare } from "@/lib/job-share";
+import { jobForShare } from "@/lib/job-share-server";
 
 /** An address part is either a post id (old links) or a readable slug. */
 function jobKey(key: string): { col: "id" | "slug"; val: string } | null {
@@ -41,23 +43,19 @@ export async function generateMetadata({ params }: PageProps<"/jobs/[id]">): Pro
   if (!isOn("jobs2_landing")) return { title: "Job details" };
   const { id } = await params;
   // Public, cookie-less read: only active posts are visible to anon, so drafts never leak into metadata.
-  const k = jobKey(id);
-  if (!k) return { title: "Job details" };
-  const pub = createPublicClient();
-  const sel = "id, slug, title, company_name, description, work_setup, psgc_cities ( name ), psgc_provinces ( name )";
-  let { data } = await pub.from("job_posts").select(sel).eq("status", "active").eq(k.col, k.val).maybeSingle();
-  if (!data && k.col === "slug") ({ data } = await pub.from("job_posts").select(sel).eq("status", "active").contains("old_slugs", [k.val]).limit(1).maybeSingle());
+  const data = await jobForShare(id);
   if (!data) return { title: "Job details" };
   const path = jobPath(data);
-  const place = data.work_setup === "remote" ? "Remote" : [data.psgc_cities?.name, data.psgc_provinces?.name].filter(Boolean).join(", ");
-  const title = `${data.title} at ${data.company_name}`;
-  const description = data.description.replace(/\s+/g, " ").slice(0, 155);
+  const share = jobShare(data);
+  // What Messenger / Facebook show under a shared link (owner, 23 Dec 2026: it looked like spam with no picture):
+  // the picture from ./opengraph-image.tsx (logo, WE'RE HIRING, job, employer, place, pay), "Hiring: <job> · <place>",
+  // and a first line with the employer, pay and type, under the MarketplacePH Jobs name.
   return {
-    title,
-    description,
+    title: `${data.title} at ${data.company_name}`,
+    description: share.description,
     alternates: { canonical: path },
-    // What Messenger / Facebook show under a shared link: "Hiring: Marketing Manager · San Fernando, Pampanga".
-    openGraph: { title: `Hiring: ${data.title}${place ? ` · ${place}` : ""}`, description: `${data.company_name} · ${description}`, url: path, type: "website" },
+    openGraph: { title: share.title, description: share.description, url: path, type: "website", siteName: "MarketplacePH Jobs", locale: "en_PH" },
+    twitter: { card: "summary_large_image", title: share.title, description: share.description },
   };
 }
 
