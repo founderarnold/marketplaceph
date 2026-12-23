@@ -11,7 +11,8 @@ import { chatWords } from "@/lib/i18n/chat";
 import { imageUrl } from "@/lib/images";
 import { createClient } from "@/lib/supabase/server";
 import { ToolGuide } from "@/components/sell/tool-guide";
-import { flameUnread } from "@/lib/chat-inbox-server";
+import { flameUnread, syncMyChats } from "@/lib/chat-inbox-server";
+import { after } from "next/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 export const metadata: Metadata = { title: "Messages" };
@@ -41,6 +42,8 @@ async function InboxPageContent({ searchParams }: { searchParams: Promise<{ q?: 
     .limit(50);
 
   const ids = (convos ?? []).map((c) => c.id);
+  // One inbox: after the list is sent, put this member's own counts on FLAME PH right (owner, 23 Dec 2026).
+  if (typeof flameSub === "string" && me) after(() => syncMyChats(me, "shop", ids));
   const { data: recent } = ids.length
     ? await supabase.from("messages").select("conversation_id, sender_id, body, created_at, read_at, is_system, system_kind").in("conversation_id", ids).order("created_at", { ascending: false }).limit(400)
     : { data: [] };

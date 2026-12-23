@@ -13,31 +13,56 @@ import { chatRow, type ChatKind, type ChatSide } from "@/lib/chat-inbox";
 export async function reportChat(kind: ChatKind, id: string): Promise<void> {
   try {
     if (!ssoEnabled()) return;
-    const admin = createAdminClient();
-    const sides = kind === "shop" ? await shopSides(admin, id) : await jobSides(admin, id);
-    if (!sides.length) return;
-    // Typed per table (the two tables name their chat column differently).
-    const rows = () => (kind === "shop"
-      ? admin.from("messages").select("created_at").eq("conversation_id", id)
-      : admin.from("job_messages").select("created_at").eq("thread_id", id));
-    const unreadFor = (userId: string) => (kind === "shop"
-      ? admin.from("messages").select("id", { count: "exact", head: true }).eq("conversation_id", id)
-      : admin.from("job_messages").select("id", { count: "exact", head: true }).eq("thread_id", id)
-    ).neq("sender_id", userId).is("read_at", null);
-    const { data: last } = await rows().order("created_at", { ascending: false }).limit(1).maybeSingle();
-    if (!last) return; // nothing said yet
-    const threads = [];
-    for (const side of sides) {
-      const { data: u } = await admin.auth.admin.getUserById(side.userId);
-      const sub = (u?.user?.app_metadata as { flame_sub?: unknown } | undefined)?.flame_sub;
-      if (typeof sub !== "string") continue;
-      const { count } = await unreadFor(side.userId);
-      threads.push(chatRow(kind, id, side, sub, count ?? 0, last.created_at as string));
-    }
+    const threads = await chatThreads(createAdminClient(), kind, id);
     if (threads.length) await hubCall("/api/ecosystem/chat-threads", "chat-thread", { threads }, 5000);
   } catch {
     /* FLAME PH is a nice-to-have here */
   }
+}
+
+/**
+ * Sends one member's own chats, with their exact unread counts, to flameph.org/messages (owner, 23 Dec 2026: "users
+ * have replied already but the unread messages are still up"). Runs after this member's Messages or Job messages list
+ * is shown, so a count that went wrong on the way (a page closed before the chat screen told FLAME PH, a reply sent
+ * from another screen, an automatic order message) is put right the next time they look. Only their own side; at most
+ * 20 chats, newest first, in one call. Never throws.
+ */
+export async function syncMyChats(userId: string, kind: ChatKind, ids: string[]): Promise<void> {
+  try {
+    if (!ssoEnabled() || !ids.length) return;
+    const admin = createAdminClient();
+    const threads = [];
+    for (const id of ids.slice(0, 20)) threads.push(...(await chatThreads(admin, kind, id, userId)));
+    if (threads.length) await hubCall("/api/ecosystem/chat-threads", "chat-thread", { threads }, 5000);
+  } catch {
+    /* FLAME PH is a nice-to-have here */
+  }
+}
+
+/** The rows for one chat: both sides, or only `onlyUser`'s. Only people who signed in with FLAME PH have a row. */
+async function chatThreads(admin: Admin, kind: ChatKind, id: string, onlyUser?: string) {
+  const all = kind === "shop" ? await shopSides(admin, id) : await jobSides(admin, id);
+  const sides = onlyUser ? all.filter((s) => s.userId === onlyUser) : all;
+  if (!sides.length) return [];
+  // Typed per table (the two tables name their chat column differently).
+  const rows = () => (kind === "shop"
+    ? admin.from("messages").select("created_at").eq("conversation_id", id)
+    : admin.from("job_messages").select("created_at").eq("thread_id", id));
+  const unreadFor = (userId: string) => (kind === "shop"
+    ? admin.from("messages").select("id", { count: "exact", head: true }).eq("conversation_id", id)
+    : admin.from("job_messages").select("id", { count: "exact", head: true }).eq("thread_id", id)
+  ).neq("sender_id", userId).is("read_at", null);
+  const { data: last } = await rows().order("created_at", { ascending: false }).limit(1).maybeSingle();
+  if (!last) return []; // nothing said yet
+  const threads = [];
+  for (const side of sides) {
+    const { data: u } = await admin.auth.admin.getUserById(side.userId);
+    const sub = (u?.user?.app_metadata as { flame_sub?: unknown } | undefined)?.flame_sub;
+    if (typeof sub !== "string") continue;
+    const { count } = await unreadFor(side.userId);
+    threads.push(chatRow(kind, id, side, sub, count ?? 0, last.created_at as string));
+  }
+  return threads;
 }
 
 type Admin = ReturnType<typeof createAdminClient>;

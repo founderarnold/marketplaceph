@@ -3,7 +3,6 @@
 import { Paperclip, Send } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { chatChanged } from "@/app/actions/chat-inbox";
 import { setChatBlock } from "@/app/actions/engage";
 import { ChatSoundToggle, OPEN_CHAT } from "@/components/chat/chat-sounds";
 import { ReportButton } from "@/components/listing/engage-buttons";
@@ -27,6 +26,14 @@ function stamp(iso: string) {
   const d = new Date(iso);
   const today = dayOf(d) === dayOf(new Date());
   return d.toLocaleString("en-PH", today ? { timeZone: TZ, hour: "numeric", minute: "2-digit" } : { timeZone: TZ, month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+}
+
+
+/** Tells this site's server that the chat changed, so FLAME PH's one inbox is updated. Survives leaving the page. */
+function tellFlameNow(kind: "shop" | "job", id: string) {
+  try {
+    void fetch("/api/chat/changed", { method: "POST", keepalive: true, headers: { "content-type": "application/json" }, body: JSON.stringify({ kind, id }) }).catch(() => {});
+  } catch { /* FLAME PH is a nice-to-have here */ }
 }
 
 export type ChatMessage = {
@@ -106,15 +113,24 @@ export function ChatThread({
   const channelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
   const hintText = (h?: string) => (h && HINTS[h] ? t(HINTS[h]) : t("common.error"));
   const draftKey = `mph_draft_${conversationId}`;
-  // One inbox (Phase 2): after a send or a read, let FLAME PH know so this chat's row there is right. Bunched up, so a
-  // burst of messages makes one call.
+  // One inbox (Phase 2): after a send or a read, let FLAME PH know so this chat's row there is right. Sends are bunched
+  // up (a burst of messages makes one call); a read goes at once, so "All chats" on FLAME PH drops the number right
+  // away. Sent with keepalive, and anything still waiting goes when the page is left (owner, 23 Dec 2026: leaving
+  // quickly used to lose the call and the unread number stayed up).
   const flameTimer = useRef<number | undefined>(undefined);
-  const tellFlame = useRef(() => {});
+  const tellFlame = useRef<(now?: boolean) => void>(() => {});
   useEffect(() => {
-    tellFlame.current = () => {
+    let waiting = false;
+    const send = () => { waiting = false; window.clearTimeout(flameTimer.current); tellFlameNow(kind === "job" ? "job" : "shop", conversationId); };
+    tellFlame.current = (now?: boolean) => {
       window.clearTimeout(flameTimer.current);
-      flameTimer.current = window.setTimeout(() => { chatChanged(kind === "job" ? "job" : "shop", conversationId).catch(() => {}); }, 1500);
+      if (now) return send();
+      waiting = true;
+      flameTimer.current = window.setTimeout(send, 1500);
     };
+    const flush = () => { if (waiting) send(); };
+    window.addEventListener("pagehide", flush);
+    return () => { flush(); window.removeEventListener("pagehide", flush); };
   }, [kind, conversationId]);
 
   // The half-written message stays on this phone until it is sent.
@@ -134,7 +150,7 @@ export function ChatThread({
 
   // Realtime: new messages in this conversation (RLS limits what the socket receives to participants).
   useEffect(() => {
-    const markRead = () => (kind === "job" ? supabase.rpc("mark_job_thread_read", { p_thread: conversationId }) : supabase.rpc("mark_conversation_read", { p_conv: conversationId })).then(() => tellFlame.current());
+    const markRead = () => (kind === "job" ? supabase.rpc("mark_job_thread_read", { p_thread: conversationId }) : supabase.rpc("mark_conversation_read", { p_conv: conversationId })).then(() => tellFlame.current(true));
     markRead();
     const channel = supabase
       .channel(`messages:${conversationId}`)

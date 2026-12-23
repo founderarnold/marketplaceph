@@ -2,6 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
+import { reportChat } from "@/lib/chat-inbox-server";
 import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { followUpFrom, type GuideApp } from "@/lib/jobs-companion";
@@ -71,6 +73,7 @@ export async function sendFollowUp(appId: string, body: string): Promise<Compani
   if (from.getTime() > Date.now()) return { ok: false, error: "too_soon", from: from.toISOString() };
   const { error } = await supabase.from("job_messages").insert({ thread_id: threadId, sender_id: userId, body: p.data.body });
   if (error) return { ok: false, error: friendly(error.message) };
+  after(() => reportChat("job", threadId as string)); // one inbox: the employer's row on FLAME PH shows the new message
   revalidatePath("/jobs/applications");
   revalidatePath("/jobs/messages", "layout");
   return { ok: true };
