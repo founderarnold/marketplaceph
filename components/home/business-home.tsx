@@ -105,7 +105,7 @@ export async function BusinessHome({ userId, feed }: { userId: string; feed: Bus
       <main className="min-w-0 space-y-4" aria-label={t("bh.feed_label")}>
         <h1 className="sr-only">{t("bh.hello")}</h1>
         {/* Like flameph.org's home (owner, 20 Dec 2026): "What's your next move?" and Stories shared from FLAME PH. */}
-        <Suspense fallback={null}><EcosystemTop nextMoveHref="/updates" name={store?.name ?? null} /></Suspense>
+        <Suspense fallback={<div className="h-[16.5rem] animate-pulse rounded-2xl bg-muted sm:h-[18.5rem]" aria-hidden />}><EcosystemTop nextMoveHref="/updates" name={store?.name ?? null} /></Suspense>
         {!store && <RoleOnboarding />}
         {/* Which site is for you (owner, 21 Dec 2026): retail here, bulk and B2B on NegosyoDepot. */}
         <SiteGuide t={t} compact />
