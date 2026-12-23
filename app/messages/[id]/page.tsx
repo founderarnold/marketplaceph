@@ -9,7 +9,10 @@ import { CHAT_COLS, CHAT_COLS_V3 } from "@/lib/chat-columns";
 import type { Reaction } from "@/components/chat/chat-extras";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { priceLabel } from "@/lib/format";
-import { getT } from "@/lib/i18n/server";
+import { getChatT } from "@/lib/i18n/server";
+import { ChatWordsProvider } from "@/lib/i18n/client";
+import { chatWords } from "@/lib/i18n/chat";
+import { ChatLangPicker } from "@/components/chat/chat-language";
 import { firstThumb } from "@/lib/images";
 import { createClient } from "@/lib/supabase/server";
 
@@ -26,7 +29,9 @@ export default function ThreadPage(props: PageProps<"/messages/[id]">) {
 async function Thread({ params }: Pick<PageProps<"/messages/[id]">, "params">) {
   const { id } = await params;
   if (!z.uuid().safeParse(id).success) notFound();
-  const { t } = await getT();
+  // Phase 6: chat words in the member's chat language (English, Taglish or Bisaya).
+  const { t, chatLang } = await getChatT();
+  const translateOn = Boolean(process.env.GOOGLE_TRANSLATE_API_KEY);
   const supabase = await createClient();
   const { data: claims } = await supabase.auth.getClaims();
   const me = claims?.claims?.sub as string;
@@ -70,6 +75,7 @@ async function Thread({ params }: Pick<PageProps<"/messages/[id]">, "params">) {
   ]);
 
   return (
+    <ChatWordsProvider words={chatWords(chatLang)}>
     <div className="mx-auto max-w-2xl space-y-3">
       <div className="flex items-center gap-2">
         <Link href="/messages" className="text-sm font-semibold text-brand hover:underline">
@@ -102,7 +108,9 @@ async function Thread({ params }: Pick<PageProps<"/messages/[id]">, "params">) {
       )}
       <ChatThread conversationId={convo.id} me={me} initial={(msgs ?? []).reverse()}
         other={{ id: otherId, name: title, iBlocked: !!myBlock, blocked: eitherBlock === true }}
-        comforts={comforts} initialReactions={(reacts ?? []) as Reaction[]} />
+        comforts={comforts} initialReactions={(reacts ?? []) as Reaction[]}
+        translate={translateOn ? { lang: chatLang } : undefined} />
+      <ChatLangPicker lang={chatLang} translate={translateOn} />
       {!iAmSeller && (
         <section aria-labelledby="next-h" className="rounded-2xl border border-border bg-white p-3">
           <h2 id="next-h" className="text-sm font-bold text-brand-dark">{t("chat.next_title")}</h2>
@@ -124,5 +132,6 @@ async function Thread({ params }: Pick<PageProps<"/messages/[id]">, "params">) {
       </nav>
       <p className="rounded-xl bg-brand-soft p-3 text-xs text-brand-dark">{t("safety.tip")} {t("safe.body")}</p>
     </div>
+    </ChatWordsProvider>
   );
 }

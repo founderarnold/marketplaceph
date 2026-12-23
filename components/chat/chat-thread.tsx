@@ -7,6 +7,8 @@ import { chatChanged } from "@/app/actions/chat-inbox";
 import { setChatBlock } from "@/app/actions/engage";
 import { ChatSoundToggle, OPEN_CHAT } from "@/components/chat/chat-sounds";
 import { ReportButton } from "@/components/listing/engage-buttons";
+import { TranslateButton } from "@/components/chat/chat-language";
+import type { ChatLang } from "@/lib/chat-translate";
 import { useT } from "@/lib/i18n/client";
 import { playChatSound } from "@/lib/chat-sound";
 import { attachmentLabel, EDIT_MINUTES, FILE_MAX, forgetChatFile, kindFor, shrinkPhoto, uploadChatFile, type AttachmentKind } from "@/lib/chat-media";
@@ -63,6 +65,7 @@ export function ChatThread({
   other,
   comforts = false,
   initialReactions = [],
+  translate,
 }: {
   conversationId: string;
   me: string;
@@ -74,6 +77,8 @@ export function ChatThread({
   /** True once the Phase 3 database update is there (shop chats): files, reply, react, edit, remove. */
   comforts?: boolean;
   initialReactions?: Reaction[];
+  /** Phase 6: shows "Translate" under the other person's messages (shop chats only, when the site has a key). */
+  translate?: { lang: ChatLang };
 }) {
   const table = kind === "job" ? "job_messages" : "messages";
   const keyCol = kind === "job" ? "thread_id" : "conversation_id";
@@ -385,6 +390,9 @@ export function ChatThread({
                 <p role="note" className="mt-1 max-w-[80%] rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-900">
                   ⚠️ {t(hint === "secret" ? "chat.scam_secret" : "chat.scam_payment")}
                 </p>
+              )}
+              {translate && kind === "shop" && !mine && !gone && caption && !m.status && !m.id.startsWith("local-") && (
+                <TranslateButton messageId={m.id} lang={translate.lang} site="MarketplacePH" />
               )}
               {!mine && kind === "shop" && !m.id.startsWith("local-") && (
                 <div className="mt-0.5 text-[11px]"><ReportButton targetType="message" targetId={m.id} userId={me} /></div>

@@ -4,7 +4,10 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { timeAgo } from "@/lib/format";
-import { getT } from "@/lib/i18n/server";
+import { getChatT } from "@/lib/i18n/server";
+import { ChatLangPicker } from "@/components/chat/chat-language";
+import { ChatWordsProvider } from "@/lib/i18n/client";
+import { chatWords } from "@/lib/i18n/chat";
 import { imageUrl } from "@/lib/images";
 import { createClient } from "@/lib/supabase/server";
 import { ToolGuide } from "@/components/sell/tool-guide";
@@ -18,7 +21,7 @@ type Hit = { message_id: string; conversation_id: string; sender_id: string; bod
 async function InboxPageContent({ searchParams }: { searchParams: Promise<{ q?: string | string[] }> }) {
   const sp = await searchParams;
   const q = typeof sp.q === "string" ? sp.q.trim().slice(0, 80) : "";
-  const { t } = await getT();
+  const { t, chatLang } = await getChatT(); // Phase 6: chat words in English, Taglish or Bisaya
   const supabase = await createClient();
   const { data: claims } = await supabase.auth.getClaims();
   const me = claims?.claims?.sub as string;
@@ -59,12 +62,14 @@ async function InboxPageContent({ searchParams }: { searchParams: Promise<{ q?: 
 
   const allUnread = await allUnreadP;
   return (
+    <ChatWordsProvider words={chatWords(chatLang)}>
     <div className="mx-auto max-w-2xl space-y-4">
       <h1 className="text-2xl font-extrabold text-brand-dark">{t("nav.messages")}</h1>
       <div className="flex items-start justify-between gap-2">
         <p className="text-sm text-muted-foreground">{t("chat.inbox_hint")}</p>
         <ChatSoundToggle className="-my-2 shrink-0" />
       </div>
+      <ChatLangPicker lang={chatLang} translate={Boolean(process.env.GOOGLE_TRANSLATE_API_KEY)} />
       {typeof flameSub === "string" && (
         <a href="https://www.flameph.org/messages" className="flex min-h-11 items-center justify-between gap-2 rounded-2xl border border-border bg-white px-4 py-2 text-sm font-semibold text-brand hover:bg-muted">
           <span>{t("chat.all_on_flame")}</span>
@@ -138,6 +143,7 @@ async function InboxPageContent({ searchParams }: { searchParams: Promise<{ q?: 
         <Link href="/orders" className="rounded-xl border border-border bg-white px-3 py-2 text-brand hover:bg-muted">{t("chat.go_orders")}</Link>
       </div>
     </div>
+    </ChatWordsProvider>
   );
 }
 
