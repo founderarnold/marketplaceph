@@ -22,3 +22,10 @@ export function chatRow(kind: ChatKind, id: string, side: ChatSide, sub: string,
     last_at: new Date(lastAt).toISOString(),
   };
 }
+
+/** The log line for a chat report to FLAME PH that did not fully arrive, or null when every chat was saved or up to date. */
+export function chatReportProblem(refs: string[], res: { results?: { ref?: string; result?: string }[] } | null): string | null {
+  if (!res) return `FLAME PH chat report failed: no answer (key missing, FLAME PH unreachable or refused) for ${refs.length} chat(s): ${refs.slice(0, 5).join(" ")}`;
+  const bad = (res.results ?? []).filter((x) => x.result !== "saved" && x.result !== "unchanged");
+  return bad.length ? `FLAME PH chat report not saved: ${bad.slice(0, 5).map((x) => `${x.ref}=${x.result}`).join(" ")}` : null;
+}
