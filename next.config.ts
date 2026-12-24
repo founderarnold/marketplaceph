@@ -48,6 +48,8 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
+  // The commit this build came from, so open pages can tell when a newer version is live (new-version-reload.tsx).
+  env: { NEXT_PUBLIC_BUILD_SHA: process.env.VERCEL_GIT_COMMIT_SHA || "dev" },
   /* config options here */
   cacheComponents: true,
   partialPrefetching: true,
