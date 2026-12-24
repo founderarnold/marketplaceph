@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { FlameChatLinks } from "@/components/FlameChatLinks";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
@@ -57,6 +58,11 @@ async function Thread({ params }: Pick<PageProps<"/jobs/messages/[appId]">, "par
         </Link>
       </div>
       <p className="rounded-xl bg-muted px-3 py-2 text-sm text-muted-foreground">{t("job.msg.about", { title: app.job_posts.title })}</p>
+      {app.status !== "withdrawn" && (
+        <Suspense fallback={null}>
+          <FlameChatLinks kind="job" id={String(threadId)} me={me} other={otherId} blocked={eitherBlock === true} />
+        </Suspense>
+      )}
       {app.status === "withdrawn" ? (
         <p className="rounded-xl bg-danger-soft p-3 text-sm font-semibold text-danger">{t("job.msg.withdrawn")}</p>
       ) : (
