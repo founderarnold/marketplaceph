@@ -1,3 +1,4 @@
+import { FlameChatLinks } from "@/components/FlameChatLinks";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -100,6 +101,9 @@ async function Thread({ params }: Pick<PageProps<"/messages/[id]">, "params">) {
         </Link>
       )}
 
+      <Suspense fallback={null}>
+        <FlameChatLinks kind="shop" id={convo.id} me={me} other={otherId} blocked={eitherBlock === true} chatLang={chatLang} />
+      </Suspense>
       {iAmSeller && <ProposeDealForm conversationId={convo.id} />}
       {iAmSeller && (
         <Link href={`/buyer/${convo.buyer_id}`} className="block text-sm font-semibold text-brand hover:underline">
