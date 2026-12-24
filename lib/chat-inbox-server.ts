@@ -1,7 +1,7 @@
 import "server-only";
 import { createAdminClient } from "@/lib/supabase/server";
 import { hubCall, ssoEnabled } from "@/lib/flame-sso";
-import { chatRow, type ChatKind, type ChatSide } from "@/lib/chat-inbox";
+import { chatReportProblem, chatRow, type ChatKind, type ChatSide } from "@/lib/chat-inbox";
 
 /**
  * FLAME PH Chat, Phase 2 (one inbox): tells flameph.org that a chat changed, so it shows in each person's list at
@@ -14,7 +14,7 @@ export async function reportChat(kind: ChatKind, id: string): Promise<void> {
   try {
     if (!ssoEnabled()) return;
     const threads = await chatThreads(createAdminClient(), kind, id);
-    if (threads.length) await hubCall("/api/ecosystem/chat-threads", "chat-thread", { threads }, 5000);
+    if (threads.length) await sendChatRows(threads);
   } catch {
     /* FLAME PH is a nice-to-have here */
   }
@@ -33,7 +33,7 @@ export async function syncMyChats(userId: string, kind: ChatKind, ids: string[])
     const admin = createAdminClient();
     const threads = [];
     for (const id of ids.slice(0, 20)) threads.push(...(await chatThreads(admin, kind, id, userId)));
-    if (threads.length) await hubCall("/api/ecosystem/chat-threads", "chat-thread", { threads }, 5000);
+    if (threads.length) await sendChatRows(threads);
   } catch {
     /* FLAME PH is a nice-to-have here */
   }
@@ -66,6 +66,17 @@ async function chatThreads(admin: Admin, kind: ChatKind, id: string, onlyUser?: 
 }
 
 type Admin = ReturnType<typeof createAdminClient>;
+
+/**
+ * Sends chat rows to FLAME PH's one inbox and writes one server log line when any of them did not arrive (owner, 24 Dec
+ * 2026: "write down every chat report that fails, and why"). Only chat ids and FLAME PH's answer: never names, titles or
+ * message text.
+ */
+async function sendChatRows(rows: { ref: string }[]): Promise<void> {
+  const res = (await hubCall("/api/ecosystem/chat-threads", "chat-thread", { threads: rows }, 5000)) as { results?: { ref?: string; result?: string }[] } | null;
+  const problem = chatReportProblem(rows.map((r) => r.ref), res);
+  if (problem) console.error(problem);
+}
 
 async function shopSides(admin: Admin, id: string): Promise<ChatSide[]> {
   const { data: c } = await admin.from("conversations")
