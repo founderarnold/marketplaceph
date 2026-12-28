@@ -10,6 +10,7 @@ import { SellerTypeBadge, StockBadge, VerificationBadge } from "@/components/lis
 import { EarnedBadges, FlagBanner, Stars } from "@/components/trust/trust-ui";
 import { loadStoreTrust } from "@/lib/trust";
 import { AddToCart } from "@/components/cart/add-to-cart";
+import { isRealEstate } from "@/lib/flame-property-draft";
 import { FavoriteButton, ReportButton, ShareButton, ViewPing } from "@/components/listing/engage-buttons";
 import { Button, buttonClass } from "@/components/ui/button";
 import { formatPeso, priceLabel, yearsInBusinessBadge } from "@/lib/format";
@@ -190,7 +191,8 @@ async function ListingDetail({ params }: Pick<PageProps<"/listing/[id]">, "param
           </section>
         )}
 
-        {!isOwner && l.status === "active" && l.stock_status !== "out_of_stock" && (
+        {/* A property is never bought through the cart: people message the seller, visit and check the papers first. */}
+        {!isOwner && l.status === "active" && l.stock_status !== "out_of_stock" && !isRealEstate(l.categories?.slug) && (
           <AddToCart listingId={l.id} storeId={store.id} moq={l.moq} unit={l.unit} />
         )}
         {shipOptions.length > 0 && (

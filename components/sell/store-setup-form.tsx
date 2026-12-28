@@ -9,13 +9,14 @@ import type { Locations } from "@/lib/data";
 import { SELLER_TYPES } from "@/lib/domain";
 import { useT } from "@/lib/i18n/client";
 
-export function StoreSetupForm({ locations }: { locations: Locations }) {
+export function StoreSetupForm({ locations, next }: { locations: Locations; next?: string }) {
   const { t } = useT();
   const [state, action, pending] = useActionState(createStore, undefined);
   const v = state?.values ?? {};
 
   return (
     <form action={action} className="mx-auto max-w-xl space-y-4 rounded-3xl border border-border bg-white p-6">
+      {next && <input type="hidden" name="next" value={next} />}
       <div>
         <h1 className="text-2xl font-extrabold text-brand-dark">{t("store.setup_title")}</h1>
         <p className="text-sm text-muted-foreground">{t("store.setup_sub")}</p>

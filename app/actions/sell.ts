@@ -58,7 +58,8 @@ export async function createStore(_prev: FormState, formData: FormData): Promise
     const { error } = await supabase.from("stores").insert({ ...parsed.data, owner_id: userId, slug });
     if (!error) {
       revalidatePath("/sell/new");
-      redirect("/sell/new");
+      // Back to the property they were copying from flameph.org, else the empty form.
+      redirect(/^\/sell\/property\/RE-\d{4,6}$/.test(values.next ?? "") ? values.next : "/sell/new");
     }
     if (error.code !== "23505") {
       console.error("createStore: insert failed", error);

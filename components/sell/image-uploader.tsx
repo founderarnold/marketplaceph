@@ -2,7 +2,7 @@
 
 import imageCompression from "browser-image-compression";
 import { Camera, X } from "lucide-react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useT } from "@/lib/i18n/client";
 import { imageUrl, thumbPath } from "@/lib/images";
 import { moderateImage } from "@/lib/moderation";
@@ -21,6 +21,7 @@ export function ImageUploader({
   bucket: bucketName = "listing-images",
   max = DEFAULT_MAX,
   withThumb = true,
+  copyFrom,
 }: {
   userId: string;
   value: string[];
@@ -29,13 +30,39 @@ export function ImageUploader({
   max?: number;
   /** Listing photos also get a 400px thumbnail; other uses (e.g. reviews) don't need one. */
   withThumb?: boolean;
+  /** Photos to copy in by themselves when the form opens (a property from flameph.org). They go through the same steps. */
+  copyFrom?: string[];
 }) {
   const { t } = useT();
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(0);
   const [error, setError] = useState<string | null>(null);
 
-  async function handleFiles(files: FileList | null) {
+  const copied = useRef(false);
+
+  useEffect(() => {
+    if (!copyFrom?.length || copied.current) return;
+    copied.current = true;
+    void (async () => {
+      setBusy(copyFrom.length);
+      const files = await Promise.all(copyFrom.map(async (url, i) => {
+        try {
+          const r = await fetch(url);
+          const blob = r.ok ? await r.blob() : null;
+          return blob?.type.startsWith("image/") ? new File([blob], `photo-${i + 1}.jpg`, { type: blob.type }) : null;
+        } catch {
+          return null;
+        }
+      }));
+      const good = files.filter((f): f is File => !!f);
+      await handleFiles(good);
+      if (good.length < files.length) setError(t("fprop.photo_missed"));
+      setBusy(0);
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the form opens
+  }, []);
+
+  async function handleFiles(files: ArrayLike<File> | null) {
     if (!files?.length) return;
     setError(null);
     const supabase = createClient();
@@ -97,7 +124,7 @@ export function ImageUploader({
         {Array.from({ length: Math.max(0, busy) }).map((_, i) => (
           <div key={`busy-${i}`} className="aspect-square animate-pulse rounded-xl bg-muted" aria-label={t("upload.uploading")} />
         ))}
-        {value.length + busy < max && (
+        {busy <= 0 && value.length < max && (
           <button
             type="button"
             onClick={() => input.current?.click()}
