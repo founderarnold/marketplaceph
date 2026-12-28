@@ -23,7 +23,8 @@ const csp = [
   // Videos in Stories shared from FLAME PH (its public media bucket), and FLAME PH's story sounds.
   "media-src 'self' https://ltkvrqaihkmpsdmcwhtg.supabase.co https://www.flameph.org",
   "font-src 'self'",
-  `connect-src 'self' ${supabase.origin} ${supabaseWs} https://api.ads.flameph.org`,
+  // The second Supabase address is flameph.org's: copying a property reads its public photos.
+  `connect-src 'self' ${supabase.origin} ${supabaseWs} https://api.ads.flameph.org https://ltkvrqaihkmpsdmcwhtg.supabase.co`,
   "worker-src 'self'",
   "manifest-src 'self'",
   "object-src 'none'",
