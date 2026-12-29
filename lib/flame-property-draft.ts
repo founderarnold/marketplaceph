@@ -56,6 +56,22 @@ function place(p: FlameProperty, { provinces, cities }: Locations) {
   return { region_code: city?.region_code ?? prov?.region_code ?? "", province_code: city ? city.province_code : prov?.code ?? null, city_code: city?.code ?? "" };
 }
 
+/**
+ * The facts flameph.org already wrote into the text (its storefrontText), one per line, as answers of our property form.
+ * Only what is written there is used: the broker's name and PRC number come from the "Licensed broker:" line of
+ * flameph.org's own checked record, and stay empty when that line is missing. Nothing is guessed.
+ */
+export function propertyDetails(p: Pick<FlameProperty, "offer" | "description">): Record<string, string | number> {
+  const line = (label: string) => [...p.description.matchAll(new RegExp(`^${label}: (.+)$`, "gm"))].at(-1)?.[1].trim();
+  const area = (label: string) => { const n = Number(line(label)?.match(/^([\d,.]+) sqm$/)?.[1].replace(/,/g, "")); return n > 0 ? n : undefined; };
+  const broker = [...p.description.matchAll(/Licensed broker: ([^,\n]+(?:, (?:Jr|Sr|II|III|REB)\.?)*), PRC license no\. ([A-Za-z0-9-]+)/g)].at(-1);
+  const found = {
+    offer: p.offer, floor_area: area("Floor area"), lot_area: area("Lot area"), move_in: line("Cost to move in"), min_term: line("Shortest lease"), dues: line("Monthly dues"),
+    available: line("Available from"), zoning: line("Allowed use \\(zoning\\)"), nearby: line("What is nearby"), broker_name: broker?.[1], prc_no: broker?.[2],
+  };
+  return Object.fromEntries(Object.entries(found).filter((e): e is [string, string | number] => e[1] != null && e[1] !== ""));
+}
+
 export function listingDraft(p: FlameProperty, categories: Cat[], locations: Locations) {
   const sub = categorySlug(p);
   const cat = categories.find((c) => sub && c.slug === `${MAJOR}--${sub}`) ?? categories.find((c) => c.slug === MAJOR);
@@ -63,6 +79,6 @@ export function listingDraft(p: FlameProperty, categories: Cat[], locations: Loc
     kind: "service" as const, title: p.title, description: p.description, category_id: cat?.id ?? "",
     price_type: p.price ? ("fixed" as const) : ("message" as const), price_min: p.price, price_max: null,
     unit: p.offer === "lease" ? "month" : "property", moq: 1, stock_status: "in_stock" as const, condition: "new" as const, quantity_on_hand: null,
-    ...place(p, locations), images: [] as string[], tiers: [] as { min_qty: number; unit_price: number }[],
+    details: propertyDetails(p) as Record<string, unknown>, ...place(p, locations), images: [] as string[], tiers: [] as { min_qty: number; unit_price: number }[],
   };
 }

@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useState, useTransition } from "react";
 import { deleteListing, setListingCommission, setListingVisibility, updateListingStock } from "@/app/actions/sell";
 import { Select } from "@/components/ui/field";
+import { stockLabel } from "@/components/listing/badges";
+import type { Scope } from "@/lib/industries";
 import { STOCK_STATUSES } from "@/lib/domain";
 import { priceLabel } from "@/lib/format";
 import { useT } from "@/lib/i18n/client";
@@ -17,6 +19,7 @@ export type MyListing = {
   price_max: number | null;
   unit: string;
   stock_status: string;
+  scope: Scope;
   quantity_on_hand: number | null;
   status: string;
   view_count: number;
@@ -50,7 +53,7 @@ export function MyListingRow({ l }: { l: MyListing }) {
         {!removed && (
           <div className="flex flex-wrap items-center gap-2">
             <Select
-              aria-label={t("sell.stock")}
+              aria-label={t(l.scope === "goods" ? "sell.stock" : "sell.availability")}
               value={stock}
               disabled={pending}
               className="h-10 w-auto text-sm"
@@ -63,11 +66,11 @@ export function MyListingRow({ l }: { l: MyListing }) {
             >
               {STOCK_STATUSES.map((s) => (
                 <option key={s} value={s}>
-                  {t(`stock.${s}`)}
+                  {stockLabel(t, s, l.scope)}
                 </option>
               ))}
             </Select>
-            <input
+            {l.scope === "goods" && <input
               aria-label={t("sell.qty")}
               type="number"
               inputMode="numeric"
@@ -77,7 +80,7 @@ export function MyListingRow({ l }: { l: MyListing }) {
               onChange={(e) => setQty(e.target.value)}
               onBlur={() => start(async () => void (await updateListingStock(l.id, stock, qty === "" ? null : Number(qty))))}
               className="h-10 w-24 rounded-xl border border-border px-2 text-sm"
-            />
+            />}
             <Link href={`/sell/edit/${l.id}`} className="inline-flex min-h-10 items-center rounded-xl bg-brand px-3 text-sm font-semibold text-white hover:bg-brand-dark">
               {t("my.edit")}
             </Link>

@@ -4,6 +4,7 @@ import { revalidatePath, revalidateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { PRICE_TYPES, SELLER_TYPES, STOCK_STATUSES } from "@/lib/domain";
+import { CATEGORY_TEMPLATES, cleanDetails, fieldsFor, storeFieldsFor, type Details } from "@/lib/industries";
 import { createClient } from "@/lib/supabase/server";
 
 /** `values` echoes the submitted fields so the form can repopulate (React resets uncontrolled forms after an action). */
@@ -31,9 +32,20 @@ function slugify(name: string) {
   return base.length >= 3 ? base : `store-${base}`.slice(0, 50);
 }
 
+const industry = z.string().refine((v) => Object.hasOwn(CATEGORY_TEMPLATES, v));
+/** The forms send the extra store facts as one JSON field. Only the fields of the chosen industry are kept. */
+function storeDetails(slug: string, raw: FormDataEntryValue | null): Details {
+  try {
+    return cleanDetails(storeFieldsFor(slug), JSON.parse(String(raw || "{}"))).details;
+  } catch {
+    return {};
+  }
+}
+
 const storeSchema = z.object({
   name: z.string().trim().min(2).max(80),
   seller_type: z.enum(SELLER_TYPES),
+  industry,
   region_code: z.string().min(1),
   province_code: z.preprocess(emptyToNull, z.string().nullable()),
   city_code: z.string().min(1),
@@ -55,7 +67,7 @@ export async function createStore(_prev: FormState, formData: FormData): Promise
   const base = slugify(parsed.data.name);
   for (let attempt = 0; attempt < 5; attempt++) {
     const slug = attempt === 0 ? base : `${base}-${Math.random().toString(36).slice(2, 6)}`;
-    const { error } = await supabase.from("stores").insert({ ...parsed.data, owner_id: userId, slug });
+    const { error } = await supabase.from("stores").insert({ ...parsed.data, details: storeDetails(parsed.data.industry, formData.get("details")), owner_id: userId, slug });
     if (!error) {
       revalidatePath("/sell/new");
       // Back to the property they were copying from flameph.org, else the empty form.
@@ -88,13 +100,23 @@ const listingSchema = z
     city_code: z.string().min(1),
     images: z.array(z.string().min(3).max(300)).min(1).max(8),
     tiers: z.array(z.object({ min_qty: z.number().int().min(2), unit_price: z.number().min(0) })).max(5),
+    details: z.record(z.string(), z.unknown()).default({}),
   })
   .refine((v) => (v.price_type === "message" ? true : v.price_min != null), { path: ["price_min"] })
   .refine((v) => (v.price_type === "range" ? v.price_max != null && v.price_max >= (v.price_min ?? 0) : true), { path: ["price_max"] });
 
 export type ListingInput = z.input<typeof listingSchema>;
 
-export async function createListing(input: ListingInput): Promise<{ error?: string; id?: string }> {
+/** The category decides which details are kept and which must be answered (lib/industries.ts). */
+async function listingDetails(supabase: Awaited<ReturnType<typeof createClient>>, categoryId: string, raw: Record<string, unknown>) {
+  const { data: cat } = await supabase.from("categories").select("slug").eq("id", categoryId).maybeSingle();
+  if (!cat) return { error: "invalid" as const };
+  const { details, missing, bad } = cleanDetails(fieldsFor(cat.slug), raw);
+  const fields = [...missing, ...bad].map((f) => f.key);
+  return fields.length ? { error: "details" as const, fields } : { details };
+}
+
+export async function createListing(input: ListingInput): Promise<{ error?: string; fields?: string[]; id?: string }> {
   const { supabase, userId } = await requireUser();
   const parsed = listingSchema.safeParse(input);
   if (!parsed.success) return { error: "invalid" };
@@ -105,6 +127,8 @@ export async function createListing(input: ListingInput): Promise<{ error?: stri
 
   const { data: store } = await supabase.from("stores").select("id").eq("owner_id", userId).limit(1).maybeSingle();
   if (!store) return { error: "no_store" };
+  const extra = await listingDetails(supabase, v.category_id, v.details);
+  if (extra.error) return extra;
 
   const { data: listing, error } = await supabase
     .from("listings")
@@ -125,6 +149,7 @@ export async function createListing(input: ListingInput): Promise<{ error?: stri
       region_code: v.region_code,
       province_code: v.province_code,
       city_code: v.city_code,
+      details: extra.details,
     })
     .select("id")
     .single();
@@ -172,7 +197,7 @@ export async function setListingVisibility(listingId: string, status: "active" |
 }
 
 /** Edit an existing listing: same rules as posting. Photos and price tiers are replaced as a whole. */
-export async function updateListing(listingId: string, input: ListingInput): Promise<{ error?: string }> {
+export async function updateListing(listingId: string, input: ListingInput): Promise<{ error?: string; fields?: string[] }> {
   const { supabase, userId } = await requireUser();
   const parsed = listingSchema.safeParse(input);
   if (!idSchema.safeParse(listingId).success || !parsed.success) return { error: "invalid" };
@@ -181,6 +206,9 @@ export async function updateListing(listingId: string, input: ListingInput): Pro
   const { data: current } = await supabase.from("listing_images").select("path").eq("listing_id", listingId);
   const kept = new Set((current ?? []).map((i) => i.path));
   if (v.images.some((p) => !p.startsWith(`${userId}/`) && !kept.has(p))) return { error: "invalid" };
+
+  const extra = await listingDetails(supabase, v.category_id, v.details);
+  if (extra.error) return extra;
 
   // RLS limits updates to the owner; the select makes "not yours / not found" an explicit error instead of a silent no-op.
   const { data: updated, error } = await supabase
@@ -201,6 +229,7 @@ export async function updateListing(listingId: string, input: ListingInput): Pro
       region_code: v.region_code,
       province_code: v.province_code,
       city_code: v.city_code,
+      details: extra.details,
     })
     .eq("id", listingId)
     .neq("status", "removed")
@@ -235,6 +264,9 @@ const httpUrl = (max: number) =>
   z.preprocess(emptyToNull, z.url({ protocol: /^https?$/ }).max(max).nullable());
 
 const storeProfileSchema = z.object({
+  seller_type: z.enum(SELLER_TYPES),
+  industry: z.preprocess(emptyToNull, industry.nullable()),
+  address_note: optionalText(200),
   tagline: optionalText(160),
   description: optionalText(2000),
   contact_phone: optionalText(20),
@@ -252,7 +284,7 @@ export async function updateStore(logo: string | null, _prev: FormState, formDat
   if (logo && !logo.startsWith(`${userId}/`)) return { error: "invalid", values };   // only your own storage folder
   const { data: store, error } = await supabase
     .from("stores")
-    .update({ ...parsed.data, logo_url: logo })
+    .update({ ...parsed.data, details: storeDetails(parsed.data.industry ?? "", formData.get("details")), logo_url: logo })
     .eq("owner_id", userId)
     .select("slug")
     .maybeSingle();

@@ -1,10 +1,12 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { startTransition, useActionState, useState } from "react";
 import { updateStore } from "@/app/actions/sell";
+import { IndustryFields } from "@/components/sell/industry-fields";
 import { ImageUploader } from "@/components/sell/image-uploader";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Textarea } from "@/components/ui/field";
+import type { Category } from "@/lib/data";
 import { useT } from "@/lib/i18n/client";
 
 export type StoreProfile = {
@@ -16,24 +18,37 @@ export type StoreProfile = {
   facebook_url: string | null;
   website_url: string | null;
   logo_url: string | null;
+  address_note: string | null;
 };
+export type StoreIndustry = { industry: string | null; seller_type: string; details: Record<string, unknown> };
 
 /** Edit the public storefront: logo, tagline, description, contact details and the Facebook Page / website links. */
-export function StoreProfileForm({ userId, store }: { userId: string; store: StoreProfile }) {
+export function StoreProfileForm({ userId, store, industry, categories }: { userId: string; store: StoreProfile; industry: StoreIndustry; categories: Category[] }) {
   const { t } = useT();
   const [logo, setLogo] = useState<string[]>(store.logo_url ? [store.logo_url] : []);
   const [state, action, pending] = useActionState(updateStore.bind(null, logo[0] ?? null), undefined);
   const v = state?.values ?? {};
   const val = (k: keyof StoreProfile) => v[k] ?? store[k] ?? "";
 
+  // onSubmit, not action={...}: a form action empties every list after a save, even a failed one, so the next save would send blanks.
+  function onSubmit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const fd = new FormData(e.currentTarget);
+    startTransition(() => action(fd));
+  }
+
   return (
-    <form action={action} className="space-y-4 rounded-3xl border border-border bg-white p-5">
+    <form onSubmit={onSubmit} className="space-y-4 rounded-3xl border border-border bg-white p-5">
       <div>
         <h1 className="text-2xl font-extrabold text-brand-dark">{t("store.edit_title")}</h1>
         <p className="text-sm text-muted-foreground">{store.name}</p>
       </div>
       <Field label={t("store.logo")} hint={t("store.logo_hint")}>
         <ImageUploader userId={userId} value={logo} onChange={(p) => setLogo(p.slice(-1))} bucket="store-assets" max={1} withThumb={false} />
+      </Field>
+      <IndustryFields categories={categories} industry={industry.industry} sellerType={industry.seller_type} details={industry.details} />
+      <Field label={t("store.address")} hint={t("store.address_hint")}>
+        <Input name="address_note" maxLength={200} defaultValue={val("address_note")} />
       </Field>
       <Field label={t("store.tagline")} hint={t("store.optional")}>
         <Input name="tagline" maxLength={160} defaultValue={val("tagline")} />

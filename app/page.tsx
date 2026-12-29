@@ -230,7 +230,7 @@ async function HomeContent() {
             {t("home.see_all")} <ChevronRight size={16} aria-hidden />
           </Link>
         </div>
-        <ListingGrid items={latest} t={t} />
+        <ListingGrid items={latest} t={t} locale={locale} />
       </section>
 
       {featured.length > 0 && (

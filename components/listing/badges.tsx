@@ -2,13 +2,17 @@ import { BadgeCheck } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import type { TFunction } from "@/lib/i18n/shared";
 import type { StockStatus } from "@/lib/domain";
+import type { Scope } from "@/lib/industries";
 
 const stockTone = { in_stock: "success", made_to_order: "brand", pre_order: "accent", out_of_stock: "neutral" } as const;
 
-export function StockBadge({ status, qty, t }: { status: StockStatus; qty?: number | null; t: TFunction }) {
+/** "In stock" for goods; "Available", "Reserved", "Sold or rented"... for services, property, vehicles and businesses. */
+export const stockLabel = (t: TFunction, status: string, scope: Scope = "goods") => t(scope === "goods" ? `stock.${status}` : `stock.${scope}.${status}`);
+
+export function StockBadge({ status, qty, scope, t }: { status: StockStatus; qty?: number | null; scope?: Scope; t: TFunction }) {
   return (
     <Badge tone={stockTone[status]}>
-      {t(`stock.${status}`)}
+      {stockLabel(t, status, scope)}
       {status === "in_stock" && qty != null && qty > 0 ? ` · ${qty}` : ""}
     </Badge>
   );

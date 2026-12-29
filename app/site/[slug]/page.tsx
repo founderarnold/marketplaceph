@@ -10,6 +10,8 @@ import { SellerTypeBadge, VerificationBadge } from "@/components/listing/badges"
 import { ListingGrid } from "@/components/listing/listing-card";
 import { loadProfileLinks, ProfileLinks } from "@/components/social/profile-links";
 import { LISTING_CARD_SELECT, type ListingCardData } from "@/lib/domain";
+import { FactList } from "@/components/listing/fact-list";
+import { facts, scopeOf, storeFieldsFor } from "@/lib/industries";
 import { getT } from "@/lib/i18n/server";
 import { imageUrl } from "@/lib/images";
 import { FEATURE_MIN_RANK } from "@/lib/plans";
@@ -43,12 +45,12 @@ export default function MiniSite(props: PageProps<"/site/[slug]">) {
 
 async function Site({ params }: Pick<PageProps<"/site/[slug]">, "params">) {
   const { slug } = await params;
-  const { t } = await getT();
+  const { t, locale } = await getT();
   const supabase = await createClient();
   const { data: store } = await supabase
     .from("stores")
     .select(
-      `id, owner_id, slug, name, tagline, description, logo_url, seller_type, verification_level, contact_phone, facebook_url, website_url, address_note,
+      `id, owner_id, slug, name, tagline, description, logo_url, seller_type, verification_level, contact_phone, facebook_url, website_url, address_note, industry, details,
        psgc_cities ( name ), psgc_provinces ( name ), psgc_regions ( short_name )`,
     )
     .eq("slug", slug)
@@ -66,6 +68,9 @@ async function Site({ params }: Pick<PageProps<"/site/[slug]">, "params">) {
   ]);
   const userId = (claims?.claims?.sub as string | undefined) ?? null;
   const where = [store.address_note, store.psgc_cities?.name, store.psgc_provinces?.name, store.psgc_regions?.short_name].filter(Boolean).join(", ");
+  const info = facts(storeFieldsFor(store.industry), store.details, locale);
+  const scopes = new Set((listings ?? []).map((l) => scopeOf(l.categories?.slug)));
+  const only = scopes.size === 1 ? [...scopes][0] : null;
   const tel = store.contact_phone?.replace(/[^\d+]/g, "");
   const messageBtn = "inline-flex h-12 items-center gap-2 rounded-full bg-accent px-6 font-bold text-brand-dark hover:bg-[#ea6a0c]";
 
@@ -109,9 +114,16 @@ async function Site({ params }: Pick<PageProps<"/site/[slug]">, "params">) {
         </section>
       )}
 
+      {info.length > 0 && (
+        <section aria-labelledby="facts-h" className="mx-auto max-w-3xl rounded-3xl border border-border bg-white p-5">
+          <h2 id="facts-h" className="mb-3 text-xl font-extrabold text-brand-dark">{t("store.facts_show")}</h2>
+          <FactList facts={info} />
+        </section>
+      )}
+
       <section aria-labelledby="products-h">
-        <h2 id="products-h" className="mb-3 text-xl font-extrabold text-brand-dark">{t("site.products")} ({listings?.length ?? 0})</h2>
-        <ListingGrid items={listings ?? []} t={t} />
+        <h2 id="products-h" className="mb-3 text-xl font-extrabold text-brand-dark">{only && only !== "goods" ? t(`store.shelf.${only}`) : t("site.products")} ({listings?.length ?? 0})</h2>
+        <ListingGrid items={listings ?? []} t={t} locale={locale} />
       </section>
 
       <section aria-labelledby="contact-h" className="rounded-3xl border border-border bg-white p-5">

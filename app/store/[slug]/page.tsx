@@ -20,6 +20,10 @@ import { loadReviews, loadStoreTrust } from "@/lib/trust";
 import { LISTING_CARD_SELECT, type ListingCardData } from "@/lib/domain";
 import { yearsInBusinessBadge } from "@/lib/format";
 import { FEATURE_MIN_RANK } from "@/lib/plans";
+import { FactList } from "@/components/listing/fact-list";
+import { nameOf } from "@/lib/categories";
+import { getCategories } from "@/lib/data";
+import { facts, majorOf, scopeOf, storeFieldsFor } from "@/lib/industries";
 import { getT } from "@/lib/i18n/server";
 import { imageUrl } from "@/lib/images";
 import { createClient, createPublicClient } from "@/lib/supabase/server";
@@ -57,14 +61,14 @@ export default function StorePage(props: PageProps<"/store/[slug]">) {
 
 async function Storefront({ params }: Pick<PageProps<"/store/[slug]">, "params">) {
   const { slug } = await params;
-  const { t } = await getT();
+  const { t, locale } = await getT();
   const supabase = await createClient();
 
   const { data: store } = await supabase
     .from("stores")
     .select(
       `id, owner_id, slug, name, tagline, description, logo_url, seller_type, verification_level, year_started, created_at,
-       contact_phone, facebook_url, website_url, address_note, psgc_cities ( name ), psgc_provinces ( name ), psgc_regions ( short_name )`,
+       contact_phone, facebook_url, website_url, address_note, industry, details, psgc_cities ( name ), psgc_provinces ( name ), psgc_regions ( short_name )`,
     )
     .eq("slug", slug)
     .maybeSingle();
@@ -104,6 +108,18 @@ async function Storefront({ params }: Pick<PageProps<"/store/[slug]">, "params">
   const years = yearsInBusinessBadge(store.year_started);
   const where = [store.psgc_cities?.name, store.psgc_provinces?.name, store.psgc_regions?.short_name].filter(Boolean).join(", ");
 
+  const categories = await getCategories();
+  const industryCat = categories.find((c) => c.slug === store.industry);
+  const info = facts(storeFieldsFor(store.industry), store.details, locale);
+  // A store that sells different kinds of things gets one shelf for each main category.
+  const kindOf = (l: ListingCardData) => majorOf(l.categories?.slug ?? "");
+  const kinds = [...new Set(inStock.map(kindOf))].sort((a, b) => Number(b === store.industry) - Number(a === store.industry));
+  const shelves = kinds.length > 1
+    ? kinds.map((k) => { const c = categories.find((x) => x.slug === k); return { key: k || "other", title: c ? nameOf(c, locale) : t("store.in_stock"), items: inStock.filter((l) => kindOf(l) === k) }; })
+    : [{ key: "all", title: kinds.length && scopeOf(kinds[0]) !== "goods" ? t(`store.shelf.${scopeOf(kinds[0])}`) : t("store.in_stock"), items: inStock }];
+  const goneScopes = new Set(out.map((l) => scopeOf(kindOf(l))));
+  const goneScope = goneScopes.size === 1 ? [...goneScopes][0] : "goods";
+
   return (
     <div className="space-y-6">
       <FlagBanner flaggedAt={flaggedAt} t={t} />
@@ -118,6 +134,7 @@ async function Storefront({ params }: Pick<PageProps<"/store/[slug]">, "params">
           <div className="min-w-0 flex-1">
             <h1 className="text-2xl font-extrabold text-brand-dark">{store.name}</h1>
             {store.tagline && <p className="text-sm text-muted-foreground">{store.tagline}</p>}
+            {industryCat && <p className="mt-1 text-sm font-semibold"><Link href={`/search?category=${industryCat.slug}`} className="text-brand hover:underline">{nameOf(industryCat, locale)}</Link></p>}
             <div className="mt-2 flex flex-wrap gap-1.5">
               <SellerTypeBadge type={store.seller_type} t={t} />
               <VerificationBadge level={store.verification_level} t={t} />
@@ -132,7 +149,7 @@ async function Storefront({ params }: Pick<PageProps<"/store/[slug]">, "params">
 
         <ul className="mt-4 grid gap-1.5 text-sm text-muted-foreground sm:grid-cols-2">
           <li className="flex items-center gap-2">
-            <MapPin size={16} aria-hidden /> {where || "—"}
+            <MapPin size={16} className="shrink-0" aria-hidden /> {[store.address_note, where].filter(Boolean).join(", ") || "—"}
           </li>
           <li className="flex items-center gap-2">
             <Calendar size={16} aria-hidden />
@@ -141,7 +158,7 @@ async function Storefront({ params }: Pick<PageProps<"/store/[slug]">, "params">
           {store.contact_phone && (
             <li className="flex items-center gap-2">
               <Phone size={16} aria-hidden />
-              <a href={`tel:${store.contact_phone.replace(/[^d+]/g, "")}`} className="font-medium text-brand underline">{store.contact_phone}</a>
+              <a href={`tel:${store.contact_phone.replace(/[^\d+]/g, "")}`} className="font-medium text-brand underline">{store.contact_phone}</a>
             </li>
           )}
         </ul>
@@ -157,6 +174,13 @@ async function Storefront({ params }: Pick<PageProps<"/store/[slug]">, "params">
           className="mt-3"
         />
         {store.description && <p className="mt-3 whitespace-pre-line text-sm">{store.description}</p>}
+
+        {info.length > 0 && (
+          <section aria-labelledby="good-to-know" className="mt-4 rounded-2xl bg-muted p-4">
+            <h2 id="good-to-know" className="mb-3 font-bold text-brand-dark">{t("store.facts_show")}</h2>
+            <FactList facts={info} />
+          </section>
+        )}
 
         <div className="mt-4 flex flex-wrap gap-2">
           {userId === store.owner_id && (
@@ -192,19 +216,21 @@ async function Storefront({ params }: Pick<PageProps<"/store/[slug]">, "params">
       <FlameAdSlot slot="BUSINESS_PROFILE" region={store.psgc_regions?.short_name?.toLowerCase().replace(/[^a-z0-9]+/g,"-")} />
       <StoreTrustCard trust={trust} t={t} />
 
-      <section aria-labelledby="instock">
-        <h2 id="instock" className="mb-3 text-lg font-bold text-brand-dark">
-          {t("store.in_stock")} ({inStock.length})
-        </h2>
-        <ListingGrid items={inStock} t={t} />
-      </section>
+      {shelves.map((shelf) => (
+        <section key={shelf.key} aria-labelledby={`shelf-${shelf.key}`} data-shelf={shelf.key}>
+          <h2 id={`shelf-${shelf.key}`} className="mb-3 text-lg font-bold text-brand-dark">
+            {shelf.title} ({shelf.items.length})
+          </h2>
+          <ListingGrid items={shelf.items} t={t} locale={locale} />
+        </section>
+      ))}
 
       {out.length > 0 && (
         <section aria-labelledby="out">
           <h2 id="out" className="mb-3 text-lg font-bold text-muted-foreground">
-            {t("store.out_of_stock")} ({out.length})
+            {goneScope === "goods" ? t("store.out_of_stock") : t(`store.gone.${goneScope}`)} ({out.length})
           </h2>
-          <ListingGrid items={out} t={t} />
+          <ListingGrid items={out} t={t} locale={locale} />
         </section>
       )}
 

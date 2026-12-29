@@ -5,6 +5,7 @@ import Link from "next/link";
 import { SetupChecklist } from "@/components/business/setup-checklist";
 import { MyListingRow, type MyListing } from "@/components/sell/my-listing-row";
 import { buttonClass } from "@/components/ui/button";
+import { scopeOf } from "@/lib/industries";
 import { getT } from "@/lib/i18n/server";
 import { createClient } from "@/lib/supabase/server";
 import { ToolGuide } from "@/components/sell/tool-guide";
@@ -31,7 +32,7 @@ async function MyListingsPageContent() {
 
   const { data } = await supabase
     .from("listings")
-    .select("id, title, price_type, price_min, price_max, unit, stock_status, quantity_on_hand, status, view_count, commission_pct, listing_images(path, position)")
+    .select("id, title, price_type, price_min, price_max, unit, stock_status, quantity_on_hand, status, view_count, commission_pct, categories(slug), listing_images(path, position)")
     .eq("store_id", store.id)
     .order("created_at", { ascending: false });
 
@@ -41,6 +42,7 @@ async function MyListingsPageContent() {
 
   const rows: MyListing[] = (data ?? []).map((l) => ({
     ...l,
+    scope: scopeOf(l.categories?.slug),
     image: [...l.listing_images].sort((a, b) => a.position - b.position)[0]?.path ?? null,
   }));
 

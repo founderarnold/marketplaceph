@@ -50,6 +50,7 @@ async function Results({ searchParams }: Pick<PageProps<"/search">, "searchParam
       q: filters.q, category: filters.category, region: filters.region, province: filters.province, city: filters.city,
       min: filters.minPrice, max: filters.maxPrice, seller_type: filters.sellerType,
       verified: filters.verifiedOnly ? "1" : null, in_stock: filters.inStockOnly ? "1" : null, condition: filters.condition,
+      ...Object.fromEntries(filters.details.map((d) => [`d_${d.key}`, d.value])),
       sort: sort === "new" ? null : sort, page: p > 1 ? p : null,
     };
     for (const [k, v] of Object.entries(sp)) if (v !== null && v !== "" && v !== undefined) usp.set(k, String(v));
@@ -104,8 +105,8 @@ async function Results({ searchParams }: Pick<PageProps<"/search">, "searchParam
           ))}
         </nav>
       </div>
-      <ListingGrid items={items} t={t} />
-      {total === 0 && (filters.q || filters.category || filters.region || filters.minPrice != null || filters.maxPrice != null || filters.sellerType || filters.verifiedOnly || filters.inStockOnly || filters.condition) && (
+      <ListingGrid items={items} t={t} locale={locale} />
+      {total === 0 && (filters.q || filters.category || filters.region || filters.minPrice != null || filters.maxPrice != null || filters.sellerType || filters.verifiedOnly || filters.inStockOnly || filters.condition || filters.details.length > 0) && (
         <p className="text-center text-sm">
           <Link href="/search" className="font-semibold text-brand underline">{t("search.try_all")}</Link>
         </p>

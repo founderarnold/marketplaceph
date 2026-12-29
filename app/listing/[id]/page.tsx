@@ -10,6 +10,8 @@ import { SellerTypeBadge, StockBadge, VerificationBadge } from "@/components/lis
 import { EarnedBadges, FlagBanner, Stars } from "@/components/trust/trust-ui";
 import { loadStoreTrust } from "@/lib/trust";
 import { AddToCart } from "@/components/cart/add-to-cart";
+import { FactList } from "@/components/listing/fact-list";
+import { cardFacts, facts, fieldsFor, scopeOf, unitSuffix, usesCart } from "@/lib/industries";
 import { isRealEstate } from "@/lib/flame-property-draft";
 import { FavoriteButton, ReportButton, ShareButton, ViewPing } from "@/components/listing/engage-buttons";
 import { Button, buttonClass } from "@/components/ui/button";
@@ -34,7 +36,7 @@ async function getListingMeta(id: string) {
   cacheTag(`listing-${id}`);
   const { data } = await createPublicClient()
     .from("listings")
-    .select("title, description, price_type, price_min, price_max, unit, listing_images(path, position), stores(name)")
+    .select("title, description, price_type, price_min, price_max, unit, details, categories(slug), listing_images(path, position), stores(name)")
     .eq("id", id)
     .eq("status", "active")
     .maybeSingle();
@@ -46,8 +48,8 @@ export async function generateMetadata({ params }: PageProps<"/listing/[id]">): 
   if (!z.uuid().safeParse(id).success) return { title: "Listing" };
   const l = await getListingMeta(id);
   if (!l) return { title: "Listing not found" };
-  const price = l.price_type === "message" || l.price_min == null ? "Message for price" : formatPeso(l.price_min);
-  const description = `${price} · ${l.stores?.name ?? ""}${l.description ? " — " + l.description.slice(0, 140) : ""}`;
+  const price = l.price_type === "message" || l.price_min == null ? "Message for price" : formatPeso(l.price_min) + unitSuffix(l);
+  const description = `${[price, ...cardFacts(l.categories?.slug, l.details, "en"), l.stores?.name].filter(Boolean).join(" · ")}${l.description ? " — " + l.description.slice(0, 140) : ""}`;
   const image = firstImage(l.listing_images);
   return {
     title: l.title,
@@ -74,7 +76,7 @@ async function ListingDetail({ params }: Pick<PageProps<"/listing/[id]">, "param
   const { data: l } = await supabase
     .from("listings")
     .select(
-      `id, title, description, kind, price_type, price_min, price_max, unit, moq, stock_status, condition, quantity_on_hand, status, created_at, view_count,
+      `id, title, description, kind, price_type, price_min, price_max, unit, moq, stock_status, condition, quantity_on_hand, status, created_at, view_count, details,
        stores!inner ( id, slug, name, logo_url, seller_type, verification_level, year_started, created_at, owner_id ),
        listing_images ( path, position ),
        listing_price_tiers ( min_qty, unit_price ),
@@ -122,6 +124,10 @@ async function ListingDetail({ params }: Pick<PageProps<"/listing/[id]">, "param
   const where = [l.psgc_cities?.name, l.psgc_provinces?.name, l.psgc_regions?.short_name].filter(Boolean).join(", ");
   const catName = l.categories ? (locale === "fil" ? l.categories.name_fil : l.categories.name_en) : null;
 
+  const slug = l.categories?.slug, scope = scopeOf(slug);
+  const info = facts(fieldsFor(slug), l.details, locale);
+  const ask = scope === "goods" ? t("listing.message_seller") : t(`listing.ask.${scope}`);
+
   return (
     <article className="grid gap-6 md:grid-cols-2">
       <ViewPing listingId={l.id} />
@@ -139,7 +145,7 @@ async function ListingDetail({ params }: Pick<PageProps<"/listing/[id]">, "param
           </p>
         )}
         <div>
-          <p className="text-3xl font-extrabold text-brand-dark">{priceLabel(l, t)}</p>
+          <p className="text-3xl font-extrabold text-brand-dark">{priceLabel(l, t)}<span className="text-base font-semibold text-muted-foreground">{unitSuffix(l)}</span></p>
           <h1 className="mt-1 text-xl font-bold">{l.title}</h1>
           <p className="mt-1 flex items-center gap-1 text-sm text-muted-foreground">
             <MapPin size={14} aria-hidden /> {where || "—"}
@@ -153,12 +159,19 @@ async function ListingDetail({ params }: Pick<PageProps<"/listing/[id]">, "param
         </div>
 
         <div className="flex flex-wrap gap-2">
-          <StockBadge status={l.stock_status} qty={l.quantity_on_hand} t={t} />
+          <StockBadge status={l.stock_status} qty={l.quantity_on_hand} scope={scope} t={t} />
           {l.condition !== "new" && <Badge tone="accent">{t(`cond.${l.condition}`)}</Badge>}
-          {l.kind === "service" && <span className="rounded-full bg-muted px-2.5 py-0.5 text-xs font-semibold">{t("listing.service")}</span>}
+          {l.kind === "service" && (scope === "goods" || scope === "service") && <span className="rounded-full bg-muted px-2.5 py-0.5 text-xs font-semibold">{t("listing.service")}</span>}
         </div>
 
-        <dl className="grid grid-cols-2 gap-3 rounded-2xl bg-muted p-4 text-sm">
+        {info.length > 0 && (
+          <section aria-labelledby="facts" className="rounded-2xl border border-border bg-white p-4">
+            <h2 id="facts" className="mb-3 font-bold text-brand-dark">{t("listing.details")}</h2>
+            <FactList facts={info} />
+          </section>
+        )}
+
+        {(scope === "goods" || (scope === "service" && l.moq > 1)) && <dl className="grid grid-cols-2 gap-3 rounded-2xl bg-muted p-4 text-sm">
           <div>
             <dt className="text-muted-foreground">{t("listing.unit")}</dt>
             <dd className="font-semibold">{l.unit}</dd>
@@ -169,7 +182,7 @@ async function ListingDetail({ params }: Pick<PageProps<"/listing/[id]">, "param
               {l.moq} {l.unit}
             </dd>
           </div>
-        </dl>
+        </dl>}
 
         {tiers.length > 0 && (
           <section aria-labelledby="tiers">
@@ -192,10 +205,10 @@ async function ListingDetail({ params }: Pick<PageProps<"/listing/[id]">, "param
         )}
 
         {/* A property is never bought through the cart: people message the seller, visit and check the papers first. */}
-        {!isOwner && l.status === "active" && l.stock_status !== "out_of_stock" && !isRealEstate(l.categories?.slug) && (
+        {!isOwner && l.status === "active" && l.stock_status !== "out_of_stock" && usesCart(slug) && !isRealEstate(l.categories?.slug) && (
           <AddToCart listingId={l.id} storeId={store.id} moq={l.moq} unit={l.unit} />
         )}
-        {shipOptions.length > 0 && (
+        {scope === "goods" && shipOptions.length > 0 && (
           <section aria-labelledby="ship-h">
             <h2 id="ship-h" className="mb-1 font-bold text-brand-dark">{t("listing.ships_via")}</h2>
             <ul className="flex flex-wrap gap-1.5">
@@ -219,12 +232,12 @@ async function ListingDetail({ params }: Pick<PageProps<"/listing/[id]">, "param
           userId ? (
             <form action={startConversation.bind(null, store.id, l.id)}>
               <Button variant="accent" size="lg" className="w-full" disabled={l.status !== "active"}>
-                <MessageCircle size={20} aria-hidden /> {t("listing.message_seller")}
+                <MessageCircle size={20} aria-hidden /> {ask}
               </Button>
             </form>
           ) : (
             <SignInButton className={buttonClass("accent", "lg", "w-full")}>
-              <MessageCircle size={20} aria-hidden /> {t("listing.message_seller")}
+              <MessageCircle size={20} aria-hidden /> {ask}
             </SignInButton>
           )
         )}
@@ -295,6 +308,7 @@ async function ListingDetail({ params }: Pick<PageProps<"/listing/[id]">, "param
         </section>
 
         <div className="space-y-2 border-t border-border pt-3">
+          {scope !== "goods" && <p className="rounded-xl bg-accent-soft p-3 text-sm font-medium text-accent-strong" data-care>{t(`listing.care.${scope}`)}</p>}
           <p className="rounded-xl bg-brand-soft p-3 text-xs text-brand-dark">{t("safety.tip")}</p>
           {!isOwner && <ReportButton targetType="listing" targetId={l.id} userId={userId} />}
         </div>

@@ -5,6 +5,19 @@ export const SELLER_TYPES = [
   "reseller",
   "retailer",
   "service_provider",
+  // Added for every industry (29 Dec 2026)
+  "producer",
+  "food_business",
+  "maker",
+  "professional",
+  "contractor",
+  "rental_business",
+  "property_owner",
+  "real_estate_broker",
+  "real_estate_salesperson",
+  "property_developer",
+  "referral_partner",
+  "franchisor",
 ] as const;
 export type SellerType = (typeof SELLER_TYPES)[number];
 
@@ -37,10 +50,13 @@ export type ListingCardData = {
   };
   listing_images: { path: string; position: number }[];
   psgc_cities: { name: string } | null;
+  details: unknown;
+  categories: { slug: string } | null;
 };
 
 export const LISTING_CARD_SELECT = `
-  id, title, price_type, price_min, price_max, unit, moq, stock_status, condition, quantity_on_hand, created_at,
+  id, title, price_type, price_min, price_max, unit, moq, stock_status, condition, quantity_on_hand, created_at, details,
+  categories ( slug ),
   stores!inner ( id, slug, name, seller_type, verification_level ),
   listing_images ( path, position ),
   psgc_cities ( name )

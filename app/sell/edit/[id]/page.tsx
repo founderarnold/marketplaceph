@@ -30,7 +30,7 @@ async function Edit({ params }: Pick<PageProps<"/sell/edit/[id]">, "params">) {
     supabase
       .from("listings")
       .select(
-        `id, kind, title, description, category_id, price_type, price_min, price_max, unit, moq, stock_status, condition, quantity_on_hand,
+        `id, kind, title, description, category_id, price_type, price_min, price_max, unit, moq, stock_status, condition, quantity_on_hand, details,
          region_code, province_code, city_code, status, stores!inner ( owner_id ), listing_images ( path, position ), listing_price_tiers ( min_qty, unit_price )`,
       )
       .eq("id", id)
@@ -52,6 +52,7 @@ async function Edit({ params }: Pick<PageProps<"/sell/edit/[id]">, "params">) {
     stock_status: l.stock_status as ListingInitial["stock_status"],
     condition: l.condition as ListingInitial["condition"],
     quantity_on_hand: l.quantity_on_hand,
+    details: (l.details ?? {}) as Record<string, unknown>,
     region_code: l.region_code ?? "",
     province_code: l.province_code,
     city_code: l.city_code ?? "",

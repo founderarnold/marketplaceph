@@ -1,21 +1,28 @@
 "use client";
 
-import { useActionState } from "react";
+import { startTransition, useActionState } from "react";
 import { createStore } from "@/app/actions/sell";
+import { IndustryFields } from "@/components/sell/industry-fields";
 import { LocationSelect } from "@/components/listing/location-select";
 import { Button } from "@/components/ui/button";
-import { Field, Input, Select } from "@/components/ui/field";
-import type { Locations } from "@/lib/data";
-import { SELLER_TYPES } from "@/lib/domain";
+import { Field, Input } from "@/components/ui/field";
+import type { Category, Locations } from "@/lib/data";
 import { useT } from "@/lib/i18n/client";
 
-export function StoreSetupForm({ locations, next }: { locations: Locations; next?: string }) {
+export function StoreSetupForm({ locations, categories, next, industry }: { locations: Locations; categories: Category[]; next?: string; industry?: string }) {
   const { t } = useT();
   const [state, action, pending] = useActionState(createStore, undefined);
   const v = state?.values ?? {};
 
+  // onSubmit, not action={...}: a form action empties every list after a save, even a failed one, so the next save would send blanks.
+  function onSubmit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const fd = new FormData(e.currentTarget);
+    startTransition(() => action(fd));
+  }
+
   return (
-    <form action={action} className="mx-auto max-w-xl space-y-4 rounded-3xl border border-border bg-white p-6">
+    <form onSubmit={onSubmit} className="mx-auto max-w-xl space-y-4 rounded-3xl border border-border bg-white p-6">
       {next && <input type="hidden" name="next" value={next} />}
       <div>
         <h1 className="text-2xl font-extrabold text-brand-dark">{t("store.setup_title")}</h1>
@@ -24,18 +31,8 @@ export function StoreSetupForm({ locations, next }: { locations: Locations; next
       <Field label={t("store.name")}>
         <Input name="name" required minLength={2} maxLength={80} placeholder={t("store.name_ph")} defaultValue={v.name} />
       </Field>
-      <Field label={t("store.type")} hint={t("store.type_hint")}>
-        <Select key={`t-${v.seller_type ?? ""}`} name="seller_type" required defaultValue={v.seller_type ?? ""}>
-          <option value="" disabled>
-            —
-          </option>
-          {SELLER_TYPES.map((s) => (
-            <option key={s} value={s}>
-              {t(`seller.${s}`)}
-            </option>
-          ))}
-        </Select>
-      </Field>
+      {/* Its own state, so nothing typed here is lost when the save fails. */}
+      <IndustryFields categories={categories} industry={v.industry ?? industry} sellerType={v.seller_type} required />
       <LocationSelect
         key={`l-${v.region_code ?? ""}-${v.province_code ?? ""}-${v.city_code ?? ""}`}
         locations={locations}
