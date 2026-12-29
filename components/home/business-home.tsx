@@ -8,7 +8,10 @@ import { FlameAdSlot } from "@/components/ads/flame-ad-slot";
 import { SetupChecklist } from "@/components/business/setup-checklist";
 import { JOB_CARD_SELECT, JobCard, type JobCardData } from "@/components/jobs/job-card";
 import { RoleOnboarding } from "@/components/home/role-onboarding";
+import { CareerTips, MarketTips } from "@/components/home/daily-tips";
 import { HomesRow } from "@/components/home/homes-row";
+import { JobNewsRow } from "@/components/home/job-news";
+import { MarketMix } from "@/components/home/market-mix";
 import { ListingGrid } from "@/components/listing/listing-card";
 import { RequestCard } from "@/components/requests/request-card";
 import { UpdateComposer } from "@/components/social/update-composer";
@@ -19,6 +22,7 @@ import { priceLabel, timeAgo } from "@/lib/format";
 import { getT } from "@/lib/i18n/server";
 import { imageUrl, thumbUrl } from "@/lib/images";
 import { salaryLabel } from "@/lib/jobs";
+import { capJobs } from "@/lib/market-mix";
 import { tierByRank } from "@/lib/plans";
 import { createClient } from "@/lib/supabase/server";
 import { cn } from "@/lib/utils";
@@ -108,8 +112,8 @@ export async function BusinessHome({ userId, feed }: { userId: string; feed: Bus
         {/* Like flameph.org's home (owner, 20 Dec 2026): "What's your next move?" and Stories shared from FLAME PH. */}
         <Suspense fallback={<div className="h-[16.5rem] animate-pulse rounded-2xl bg-muted sm:h-[18.5rem]" aria-hidden />}><EcosystemTop nextMoveHref="/updates" name={store?.name ?? null} /></Suspense>
         {!store && <RoleOnboarding />}
-        {/* Which site is for you (owner, 21 Dec 2026): retail here, bulk and B2B on NegosyoDepot. */}
-        <SiteGuide t={t} compact />
+        {/* A livelier home (owner, 29 Dec 2026): products and services first, then news and daily tips, then the feed. */}
+        <Suspense fallback={<div className="h-80 animate-pulse rounded-2xl bg-muted" aria-hidden />}><MarketMix compact /></Suspense>
         <section className={cn(card, "p-4")} aria-label={t("bh.prompt")}>
           <p className="mb-3 font-bold text-brand-dark">{t("bh.prompt")}</p>
           <ul className="grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -162,11 +166,17 @@ export async function BusinessHome({ userId, feed }: { userId: string; feed: Bus
           </nav>
         </div>
 
-        <nav aria-label={t("bh.feed_label")} className="flex gap-1 overflow-x-auto rounded-xl bg-muted p-1 text-sm font-semibold [scrollbar-width:none]">
+        <Suspense fallback={<div className="h-72 animate-pulse rounded-2xl bg-muted" aria-hidden />}><JobNewsRow /></Suspense>
+        <Suspense fallback={null}><MarketTips compact /></Suspense>
+        {/* Which site is for you (owner, 21 Dec 2026): retail here, bulk and B2B on NegosyoDepot. */}
+        <SiteGuide t={t} compact />
+        <Suspense fallback={null}><CareerTips compact /></Suspense>
+
+        <nav id="feed" aria-label={t("bh.feed_label")} className="flex scroll-mt-44 gap-1 overflow-x-auto rounded-xl bg-muted p-1 text-sm font-semibold [scrollbar-width:none]">
           {FEEDS.map((x) => (
             <Link
               key={x}
-              href={x === "network" ? "/" : `/?feed=${x}`}
+              href={x === "network" ? "/#feed" : `/?feed=${x}#feed`}
               aria-current={feed === x ? "page" : undefined}
               className={cn("flex min-h-10 items-center whitespace-nowrap rounded-lg px-3", feed === x ? "bg-white text-brand shadow-sm" : "text-muted-foreground hover:text-brand")}
             >
@@ -285,15 +295,13 @@ async function FeedSection({ feed, userId, storeId }: { feed: BusinessFeed; user
     ...(myListings ?? []).map((l) => ({ value: `listing:${l.id}`, label: `🛒 ${l.title}` })),
     ...(myJobs ?? []).map((j) => ({ value: `job:${j.id}`, label: `💼 ${j.title}` })),
   ];
-  const items = rows ?? [];
+  const { rows: items, hidden } = capJobs(rows ?? []);
   return (
     <div className="space-y-4">
       <UpdateComposer items={linkable} />
       {items.length === 0 ? (
         <>
           <Empty body={t("bh.network_empty")} href="/search" cta={t("nav.shop")} />
-          <h2 className="font-extrabold text-brand-dark">{t("bh.discover")}</h2>
-          <ListingGrid items={await getLatestListings(8)} t={t} locale={locale} />
           <HomesRow n={4} />
         </>
       ) : (
@@ -331,6 +339,9 @@ async function FeedSection({ feed, userId, storeId }: { feed: BusinessFeed; user
               )}
             </li>
           ))}
+          {hidden > 0 && (
+            <li><Link href="/jobs" className="block rounded-xl border border-border bg-white p-3 text-center text-sm font-semibold text-brand hover:bg-muted">{t("bh.jobs_more", { n: hidden })}</Link></li>
+          )}
           <li>
             <Link href="/updates" className="block rounded-xl border border-border bg-white p-3 text-center text-sm font-semibold text-brand hover:bg-muted">{t("bh.more")}</Link>
           </li>

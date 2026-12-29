@@ -117,3 +117,20 @@ export async function getOpenRequests(limit = 6) {
   const offers = Object.fromEntries((counts ?? []).map((c) => [c.request_id, c.offers]));
   return rows.map((r) => ({ ...r, offers: (offers[r.id] as number | undefined) ?? 0 }));
 }
+
+export type MarketPulse = { items: number; requests: number; jobs: number };
+
+/** "This week on MarketplacePH": new listings in 7 days, and the buyer requests and jobs open now. */
+export async function getMarketPulse(): Promise<MarketPulse> {
+  "use cache";
+  cacheLife("hours");
+  cacheTag("listings");
+  const sb = createPublicClient(), now = Date.now(), head = { count: "exact", head: true } as const;
+  const today = new Date(now + 8 * 3600_000).toISOString().slice(0, 10); // Manila date
+  const [items, requests, jobs] = await Promise.all([
+    sb.from("listings").select("id", head).eq("status", "active").gte("created_at", new Date(now - 7 * 86_400_000).toISOString()),
+    sb.from("buy_requests").select("id", head).eq("status", "open").gt("expires_at", new Date(now).toISOString()),
+    sb.from("job_posts").select("id", head).eq("status", "active").or(`deadline.is.null,deadline.gte.${today}`),
+  ]);
+  return { items: items.count ?? 0, requests: requests.count ?? 0, jobs: jobs.count ?? 0 };
+}
