@@ -7,10 +7,9 @@ import Link from "next/link";
 import { SignInButton } from "@/components/auth/auth-modal";
 import { HeroSearch } from "@/components/home/hero-search";
 import { CategoryIcon } from "@/components/listing/category-icon";
-import { ListingGrid } from "@/components/listing/listing-card";
 import { buttonClass } from "@/components/ui/button";
 import { CATEGORY_TABS, buildTree, nameOf } from "@/lib/categories";
-import { getCategories, getFeaturedStores, getFeaturedUsers, getLatestListings, getOpenRequests } from "@/lib/data";
+import { getCategories, getFeaturedStores, getFeaturedUsers, getOpenRequests } from "@/lib/data";
 import { RequestCard } from "@/components/requests/request-card";
 import { FeaturedMembers } from "@/components/home/featured-members";
 import { MAJOR } from "@/lib/flame-property-draft";
@@ -20,7 +19,10 @@ import { createClient } from "@/lib/supabase/server";
 import { FlameAdSlot } from "@/components/ads/flame-ad-slot";
 import { BusinessHome, parseFeed } from "@/components/home/business-home";
 import { EcosystemTop } from "@/components/home/ecosystem-top";
+import { CareerTips, MarketTips } from "@/components/home/daily-tips";
 import { HomesRow } from "@/components/home/homes-row";
+import { JobNewsRow } from "@/components/home/job-news";
+import { MarketMix } from "@/components/home/market-mix";
 import { SiteGuide } from "@/components/home/site-guide";
 
 // Soft tile backgrounds for the category cards, cycled so neighbouring tiles differ.
@@ -29,10 +31,9 @@ const TINTS = ["bg-brand-soft text-brand", "bg-accent-soft text-accent-strong", 
 async function HomeContent() {
   const { locale, t } = await getT();
   const supabase = await createClient();
-  const [{ data: auth }, categories, latest, featured, featuredUsers, requests] = await Promise.all([
+  const [{ data: auth }, categories, featured, featuredUsers, requests] = await Promise.all([
     supabase.auth.getClaims(),
     getCategories(),
-    getLatestListings(12),
     getFeaturedStores(6),
     Promise.all([getFeaturedUsers("seller"), getFeaturedUsers("employer"), getFeaturedUsers("applicant"), getFeaturedUsers("buyer")]),
     getOpenRequests(6),
@@ -154,6 +155,11 @@ async function HomeContent() {
         </div>
       </div>
 
+      {/* ── 3b. Products and services from different sellers, then job news (owner, 29 Dec 2026) ── */}
+      <Suspense fallback={<div className="h-96 animate-pulse rounded-2xl bg-muted" aria-hidden />}><MarketMix /></Suspense>
+      <Suspense fallback={<div className="h-72 animate-pulse rounded-2xl bg-muted" aria-hidden />}><JobNewsRow /></Suspense>
+      <Suspense fallback={null}><MarketTips /></Suspense>
+
       {/* ── 4. Amazon-style cards: one per discovery tab, four categories each ── */}
       <section aria-labelledby="explore">
         <h2 id="explore" className="mb-3 text-xl font-bold text-brand-dark">{t("home.categories")}</h2>
@@ -227,17 +233,6 @@ async function HomeContent() {
       {/* ── 4b. Homes, lots and business spaces from flameph.org (owner, 29 Dec 2026) ── */}
       <Suspense fallback={null}><HomesRow /></Suspense>
 
-      {/* ── 5. Latest listings (uniform square photos) ── */}
-      <section aria-labelledby="latest">
-        <div className="mb-3 flex items-end justify-between">
-          <h2 id="latest" className="text-xl font-bold text-brand-dark">{t("home.latest")}</h2>
-          <Link href="/search" className="flex items-center gap-0.5 text-sm font-semibold text-brand hover:underline">
-            {t("home.see_all")} <ChevronRight size={16} aria-hidden />
-          </Link>
-        </div>
-        <ListingGrid items={latest} t={t} locale={locale} />
-      </section>
-
       {featured.length > 0 && (
         <section aria-labelledby="featured">
           <h2 id="featured" className="mb-3 text-xl font-bold text-brand-dark">★ {t("home.featured")}</h2>
@@ -281,6 +276,9 @@ async function HomeContent() {
           </div>
         ))}
       </section>
+
+      {/* ── 6b. Trivia and tips for job seekers and employers, new every day ── */}
+      <Suspense fallback={null}><CareerTips /></Suspense>
 
       {/* Sponsored: below the main content so it never competes with search and the three main actions */}
       <FlameAdSlot slot="HOME_AFTER_HERO" />

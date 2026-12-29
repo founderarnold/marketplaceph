@@ -14,6 +14,7 @@ import { LocaleProvider } from "@/lib/i18n/client";
 import { getT } from "@/lib/i18n/server";
 import { createClient } from "@/lib/supabase/server";
 import { isStaff as isStaffRole } from "@/lib/roles";
+import { firstNameOf } from "@/lib/first-name";
 import "./globals.css";
 
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"], display: "swap" });
@@ -46,7 +47,13 @@ async function Shell({ children }: { children: React.ReactNode }) {
   const supabase = await createClient();
   const { data } = await supabase.auth.getClaims();
   // All header badges, role and plan tier in ONE indexed database call (see migration 20261017000001).
-  const counts = data?.claims ? (await supabase.rpc("my_header_counts")).data?.[0] : undefined;
+  const me = typeof data?.claims?.sub === "string" ? data.claims.sub : null;
+  const [counts, name] = me
+    ? await Promise.all([
+        supabase.rpc("my_header_counts").then((r) => r.data?.[0]),
+        supabase.from("profiles").select("display_name").eq("id", me).maybeSingle().then((r) => firstNameOf(r.data?.display_name)),
+      ])
+    : [undefined, null];
   const unread = counts?.notifications ?? 0;
   const cartCount = counts?.cart ?? 0;
   const msgUnread = counts?.messages ?? 0;
@@ -56,7 +63,7 @@ async function Shell({ children }: { children: React.ReactNode }) {
   return (
     <LocaleProvider locale={locale}>
       <SiteChrome>
-        <Header signedIn={!!data?.claims} unread={unread} cartCount={cartCount} isStaff={staff} msgUnread={msgUnread} rank={rank} t={t} />
+        <Header signedIn={!!data?.claims} unread={unread} cartCount={cartCount} isStaff={staff} msgUnread={msgUnread} rank={rank} name={name} t={t} />
       </SiteChrome>
       {/* min-height keeps the footer below the fold while page content streams in (prevents layout shift) */}
       <main className="mx-auto min-h-[85svh] w-full max-w-6xl flex-1 px-4 py-4 pb-24 md:pb-8">{children}</main>

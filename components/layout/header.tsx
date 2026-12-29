@@ -24,7 +24,7 @@ const iconLink = "relative grid h-11 w-11 place-items-center rounded-xl text-bra
  * row 1 = logo, one wide search, and a few icons (everything personal sits in the account menu);
  * row 2 = a slim navigation bar for browsing, with the one call to action (Post for FREE) on the right.
  */
-export function Header({ signedIn, unread = 0, cartCount = 0, isStaff = false, msgUnread = 0, rank = null, t }: { signedIn: boolean; unread?: number; cartCount?: number; isStaff?: boolean; msgUnread?: number; rank?: number | null; t: TFunction }) {
+export function Header({ signedIn, unread = 0, cartCount = 0, isStaff = false, msgUnread = 0, rank = null, name = null, t }: { signedIn: boolean; unread?: number; cartCount?: number; isStaff?: boolean; msgUnread?: number; rank?: number | null; name?: string | null; t: TFunction }) {
   return (
     <header className="sticky top-0 z-30 overflow-x-clip bg-white shadow-sm">
       <div className="mx-auto flex max-w-6xl items-center gap-1 px-2 py-2 sm:gap-2 md:gap-4 md:px-4">
@@ -33,7 +33,7 @@ export function Header({ signedIn, unread = 0, cartCount = 0, isStaff = false, m
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/brand/logo-wordmark.webp" alt="MarketplacePH Online Store" width={104} height={46} className="h-10 w-auto md:h-11" />
         </Link>
-        <div className="hidden flex-1 md:block">
+        <div className="hidden min-w-0 flex-1 md:block">
           <Suspense>
             <SearchBar />
           </Suspense>
@@ -56,7 +56,7 @@ export function Header({ signedIn, unread = 0, cartCount = 0, isStaff = false, m
                 <ShoppingCart size={22} aria-hidden />
                 <CountDot n={cartCount} />
               </Link>
-              <AccountMenu isStaff={isStaff} />
+              <AccountMenu isStaff={isStaff} name={name} />
             </>
           ) : (
             <>
@@ -128,7 +128,7 @@ export function Footer({ t }: { t: TFunction }) {
             { title: t("footer.buy"), links: [["/search", t("nav.shop")], ["/looking-for", t("nav.looking_for")], ["/categories", t("nav.all_categories")], ["/search?in_stock=1&sort=price_asc", t("nav.ready_stock")], ["/check", t("nav.check")]] },
             { title: t("nav.delivery"), links: [["/delivery/new", t("dl.book_cta")], ["/delivery", t("dl.riders_title")], ["/delivery/register", t("dl.register_cta")]] },
             { title: t("footer.sell"), links: [["/sell/new", t("nav.post_free")], ["/my/listings", t("nav.my_store")], ["/business", t("nav.business")], ["/sell/verify", t("footer.verify")], ["/business/plan", t("footer.plans")]] },
-            { title: t("nav.jobs"), links: [["/jobs", t("home.seeker_cta")], ["/jobs/post", t("home.employer_cta")], ["/jobs/profile", t("nav.job_profile")]] },
+            { title: t("nav.jobs"), links: [["/jobs", t("home.seeker_cta")], ["/jobs/post", t("home.employer_cta")], ["/jobs/profile", t("nav.job_profile")], ["/tips", t("tips.nav")]] },
             { title: t("brand.name"), links: [["/faq", t("faq.title")], ["/updates", t("nav.updates")], ["/flame", t("nav.flame")], ["/account", t("nav.account")], ["/privacy", t("footer.privacy")], ["/terms", t("footer.terms")]] },
           ].map((col) => (
             <div key={col.title}>

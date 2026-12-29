@@ -113,6 +113,7 @@ export function MobileMenu({ signedIn }: { signedIn: boolean }) {
         { href: "/updates", label: t("nav.updates") },
         { href: "/check", label: t("nav.check") },
         { href: "/flame", label: t("nav.flame") },
+        { href: "/tips", label: t("tips.nav") },
         { href: "/faq", label: t("faq.title") },
       ],
     },
