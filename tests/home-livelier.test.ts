@@ -24,6 +24,12 @@ describe("job news", () => {
     for (const t of ["DOLE suspends termination of over 200 AirAsia workers", "Over 82,000 Filipinos hired on the spot at job fairs", "Ilocos Region wage hike takes effect", "World Bank OKs projects to boost jobs in PH"]) expect(isJobNews(t), t).toBe(true);
     for (const t of ["Peso hits record low", "Construction worker killed in Manila fire", "Metro Manila fireworks injuries rise", "Samal parents get grant to curb child labor"]) expect(isJobNews(t), t).toBe(false);
   });
+  it("leaves out war recruitment and never labels illegal recruiters as hiring", () => {
+    expect(isJobNews("Filipinos recruited into Russian army face food, clean water shortage")).toBe(false);
+    expect(isJobNews("Hirap na dinadanas ng mga Pinoy na ni-recruit upang lumaban sa giyera para sa Russia, ipinakita")).toBe(false);
+    expect(newsKind("Illegal recruiter arrested in Manila")).toBe("work");
+    expect(newsKind("DMW warns vs fake hiring posts")).toBe("ofw");
+  });
   it("labels hiring, pay, abroad and government news", () => {
     expect(newsKind("Job fair offers 5,000 openings")).toBe("hiring");
     expect(newsKind("Central Luzon workers to get P45 daily wage hike")).toBe("pay");

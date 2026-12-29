@@ -5,6 +5,7 @@
 - Header: the member's first name replaces "Your account", also under the account icon on phones and tablets.
 - Home (visitors and members): products and services from different sellers, one post per store at a time. The network feed shows at most 3 job posts, then a link to all jobs.
 - Job and employment news from the Philippine News Agency, Daily Tribune, BusinessWorld and GMA News: headline, source, picture and link only. Read again every 4 hours (/api/cron/job-news, needs CRON_SECRET). Links to the CSC, DMW and TESDA pages.
+- News labels: war recruitment stories are left out, and stories about illegal or fake recruiters are never labelled "Hiring".
 - Daily tips on selling, buying, the ecosystem, resumes, applying, interviews, manners, convincing employers, job trivia and hiring: 70 cards in English and Taglish (lib/daily-tips.ts), other ones every day; all of them on /tips.
 - No database change. Tests: tests/home-livelier.test.ts.
 

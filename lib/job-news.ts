@@ -29,12 +29,14 @@ export const JOB_NEWS_SOURCES: JobNewsSource[] = [
 export const NEWS_DAYS = 21;
 
 const JOB_WORDS = /\b(jobs?|job-?seekers?|hiring|hired|hires|recruit\w*|vacanc\w+|workers?|workforce|workplace|employ(?:ees?|ers?|ment|ed)|unemploy\w*|underemploy\w*|labou?r|dole|dmw|owwa|tesda|tupad|wages?|salar(?:y|ies)|13th[- ]month|careers?|ofws?|apprentice\w*|internships?|skills training|contractual\w*|endo|telecommut\w*|work from home)\b/i;
-/** Work words in stories that are not job news: crime, child labor, accidents. */
-const NOT_JOBS = /\b(killed|dead|dies|died|murder\w*|rape\w*|slain|shot|stabb\w*|shabu|drugs?|child labou?r|sex workers?|scandal|labor pains?|(?:health|rescue|aid|social|relief) workers? (?:hurt|injured|save\w*))\b/i;
+/** Work words in stories that are not job news: crime, war, child labor, accidents. */
+const NOT_JOBS = /\b(killed|dead|dies|died|murder\w*|rape\w*|slain|shot|stabb\w*|shabu|drugs?|child labou?r|sex workers?|scandal|army|soldiers?|sundalo|giyera|mercenar\w*|(?:terror\w*|rebel|npa) recruit\w*|labor pains?|(?:health|rescue|aid|social|relief) workers? (?:hurt|injured|save\w*))\b/i;
 export const isJobNews = (title: string) => JOB_WORDS.test(title) && !NOT_JOBS.test(title);
 
 /** The label on a card, from the words of the headline. */
 export function newsKind(title: string): NewsKind {
+  // Fake or illegal recruiters are a warning, never an invitation to apply.
+  if (/\b(illegal\w*|fake|bogus|scam\w*|traffick\w*|syndicate|peke\w*)\b/i.test(title)) return /\b(ofws?|dmw|abroad|overseas)\b/i.test(title) ? "ofw" : "work";
   if (/\b(job fairs?|hiring|hires|hired|recruit\w*|vacanc\w+|job openings?|job-?seekers?|on the spot)\b/i.test(title)) return "hiring";
   if (/\b(ofws?|dmw|owwa|overseas|migrant|abroad|saudi|repatriat\w*)\b/i.test(title)) return "ofw";
   if (/\b(wages?|salar(?:y|ies)|13th[- ]month|bonus\w*|incentives?|pay)\b/i.test(title)) return "pay";
