@@ -49,7 +49,7 @@ describe("job news", () => {
   });
   it("reads an article's own title, picture and date, and never guesses a date", () => {
     const html = (date: string) => `<meta property="og:title" content="DOLE&#39;s job fair"><meta property="og:image" content="https://pna.gov.ph/a.webp?w=1&amp;h=2">${date}`;
-    expect(parseJobArticle(html('<meta property="article:published_time" content="2026-12-29T10:08:31Z">'), "https://p/a", "PNA", now)).toMatchObject({ title: "DOLE's job fair", image: "https://pna.gov.ph/a.webp?w=1&h=2", kind: "hiring" });
+    expect(parseJobArticle(html('<meta property="article:published_time" content="2026-12-29T10:08:31Z">'), "https://p/a", "PNA", now)).toMatchObject({ title: "DOLE's job fair", image: "https://www.pna.gov.ph/a.webp?w=1&h=2", kind: "hiring" });
     expect(parseJobArticle(html(""), "https://p/a", "PNA", now)).toBeNull();
   });
   it("shows newest first, each story once, no publisher taking over", () => {

@@ -61,6 +61,7 @@ export function safeImage(raw: string | null | undefined, base: string): string 
   try { u = new URL(decode(raw), base); } catch { return null; }
   if (u.protocol === "http:") u.protocol = "https:";
   if (u.protocol !== "https:" || /(logo|favicon|icon|seal|masthead|placeholder|default[-_]?image|blank)\b/i.test(u.pathname)) return null;
+  if (u.hostname === "pna.gov.ph") u.hostname = "www.pna.gov.ph"; // PNA's share pictures only open with www
   const href = u.toString();
   return href.length <= 800 ? href : null;
 }
