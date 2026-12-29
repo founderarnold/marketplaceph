@@ -43,6 +43,9 @@ export function StoreProfileForm({ userId, store, industry, categories }: { user
         <h1 className="text-2xl font-extrabold text-brand-dark">{t("store.edit_title")}</h1>
         <p className="text-sm text-muted-foreground">{store.name}</p>
       </div>
+      <Field label={t("store.name")}>
+        <Input name="name" required minLength={2} maxLength={80} defaultValue={val("name")} />
+      </Field>
       <Field label={t("store.logo")} hint={t("store.logo_hint")}>
         <ImageUploader userId={userId} value={logo} onChange={(p) => setLogo(p.slice(-1))} bucket="store-assets" max={1} withThumb={false} />
       </Field>

@@ -1,5 +1,6 @@
 import { CheckCircle2, ChevronRight, Circle, Rocket } from "lucide-react";
 import Link from "next/link";
+import { scopeOf } from "@/lib/industries";
 import type { TFunction } from "@/lib/i18n/shared";
 import type { createClient } from "@/lib/supabase/server";
 
@@ -9,23 +10,26 @@ type Supabase = Awaited<ReturnType<typeof createClient>>;
  * "Get your store ready" checklist for new sellers: the five things that make buyers trust and order from a store.
  * Hidden once everything is done. With no store yet, it shows the single first step.
  */
-export async function SetupChecklist({ supabase, storeId, t }: { supabase: Supabase; storeId: string | null; t: TFunction }) {
+export async function SetupChecklist({ supabase, storeId, stocked = false, t }: { supabase: Supabase; storeId: string | null; /** The store already shows the Mapiles properties. */ stocked?: boolean; t: TFunction }) {
   let steps: { done: boolean; href: string; label: string }[];
   if (!storeId) {
     steps = [{ done: false, href: "/sell/new", label: t("setup.store") }];
   } else {
     const [{ data: store }, listings, pay, ship, verif] = await Promise.all([
-      supabase.from("stores").select("logo_url, description, contact_phone, verification_level").eq("id", storeId).single(),
+      supabase.from("stores").select("logo_url, description, contact_phone, verification_level, industry, details").eq("id", storeId).single(),
       supabase.from("listings").select("id", { count: "exact", head: true }).eq("store_id", storeId).eq("status", "active"),
       supabase.from("store_payment_methods").select("id", { count: "exact", head: true }).eq("store_id", storeId),
       supabase.from("store_shipping_methods").select("method_id", { count: "exact", head: true }).eq("store_id", storeId),
       supabase.from("store_verifications").select("id", { count: "exact", head: true }).eq("store_id", storeId).eq("status", "pending"),
     ]);
+    // A property is viewed and paid for outside the site, so a real estate store has no payment and delivery step.
+    const property = scopeOf(store?.industry) === "property", d = (store?.details ?? {}) as Record<string, unknown>;
     steps = [
       { done: true, href: "/my/store", label: t("setup.store") },
       { done: !!(store?.logo_url && store.description && store.contact_phone), href: "/my/store", label: t("setup.profile") },
-      { done: (listings.count ?? 0) > 0, href: "/sell/new", label: t("setup.listing") },
-      { done: (pay.count ?? 0) > 0 && (ship.count ?? 0) > 0, href: "/my/shipping", label: t("setup.pay_ship") },
+      { done: stocked || (listings.count ?? 0) > 0, href: "/sell/new", label: t("setup.listing") },
+      property ? { done: !!(d.hours && d.areas), href: "/my/store", label: t("setup.hours_areas") }
+        : { done: (pay.count ?? 0) > 0 && (ship.count ?? 0) > 0, href: "/my/shipping", label: t("setup.pay_ship") },
       { done: (store?.verification_level ?? 0) > 0 || (verif.count ?? 0) > 0, href: "/sell/verify", label: t("setup.verify") },
     ];
   }

@@ -9,7 +9,7 @@ import { Field, Input } from "@/components/ui/field";
 import type { Category, Locations } from "@/lib/data";
 import { useT } from "@/lib/i18n/client";
 
-export function StoreSetupForm({ locations, categories, next, industry }: { locations: Locations; categories: Category[]; next?: string; industry?: string }) {
+export function StoreSetupForm({ locations, categories }: { locations: Locations; categories: Category[] }) {
   const { t } = useT();
   const [state, action, pending] = useActionState(createStore, undefined);
   const v = state?.values ?? {};
@@ -23,7 +23,6 @@ export function StoreSetupForm({ locations, categories, next, industry }: { loca
 
   return (
     <form onSubmit={onSubmit} className="mx-auto max-w-xl space-y-4 rounded-3xl border border-border bg-white p-6">
-      {next && <input type="hidden" name="next" value={next} />}
       <div>
         <h1 className="text-2xl font-extrabold text-brand-dark">{t("store.setup_title")}</h1>
         <p className="text-sm text-muted-foreground">{t("store.setup_sub")}</p>
@@ -32,7 +31,7 @@ export function StoreSetupForm({ locations, categories, next, industry }: { loca
         <Input name="name" required minLength={2} maxLength={80} placeholder={t("store.name_ph")} defaultValue={v.name} />
       </Field>
       {/* Its own state, so nothing typed here is lost when the save fails. */}
-      <IndustryFields categories={categories} industry={v.industry ?? industry} sellerType={v.seller_type} required />
+      <IndustryFields categories={categories} industry={v.industry} sellerType={v.seller_type} required />
       <LocationSelect
         key={`l-${v.region_code ?? ""}-${v.province_code ?? ""}-${v.city_code ?? ""}`}
         locations={locations}

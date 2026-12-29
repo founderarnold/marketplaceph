@@ -1,16 +1,17 @@
 import { Building2, MapPin } from "lucide-react";
 import Link from "next/link";
+import { TakeMapilesOff } from "@/components/sell/mapiles-auto";
 import { buttonClass } from "@/components/ui/button";
 import type { TFunction } from "@/lib/i18n/shared";
-import { loadMapilesList } from "@/lib/mapiles-list";
-import { MAPILES_SETTINGS_URL, readMapilesAsk, type MapilesProperty } from "@/lib/mapiles-list-data";
+import { MAPILES_SETTINGS_URL, type MapilesList, type MapilesProperty } from "@/lib/mapiles-list-data";
 
-export function MapilesGrid({ items }: { items: MapilesProperty[] }) {
+/** `edit`: on the seller's own pages, the button that makes one property their own listing. */
+export function MapilesGrid({ items, edit }: { items: MapilesProperty[]; edit?: string }) {
   return (
     <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
       {items.map((p) => (
-        <li key={p.code} data-mapiles-property={p.code}>
-          <a href={p.url} className="group flex h-full flex-col overflow-hidden rounded-2xl border border-border bg-white transition-shadow hover:shadow-md">
+        <li key={p.code} data-mapiles-property={p.code} className="flex flex-col gap-1">
+          <a href={p.url} className="group flex flex-1 flex-col overflow-hidden rounded-2xl border border-border bg-white transition-shadow hover:shadow-md">
             <div className="relative aspect-[4/3] overflow-hidden bg-muted">
               {p.photo
                 // eslint-disable-next-line @next/next/no-img-element
@@ -25,6 +26,7 @@ export function MapilesGrid({ items }: { items: MapilesProperty[] }) {
               <p className="mt-auto flex items-start gap-1 pt-1 text-xs text-muted-foreground"><MapPin size={12} className="mt-0.5 shrink-0" aria-hidden /> <span className="line-clamp-2">{p.place}</span></p>
             </div>
           </a>
+          {edit && <Link href={`/sell/property/${p.code}`} prefetch={false} className="inline-flex min-h-11 items-center justify-center text-center text-sm font-semibold text-brand underline">{edit}</Link>}
         </li>
       ))}
     </ul>
@@ -35,28 +37,34 @@ export function MapilesNote({ note, t }: { note: string; t: TFunction }) {
   return <p className="whitespace-pre-line rounded-2xl bg-brand-soft p-3 text-sm text-brand-dark">{t("mapiles.opens")}{note && `\n${note}`}</p>;
 }
 
-/** For the store owner only: the one button that puts the whole Mapiles list on this storefront (or takes it off). */
-export function MapilesSwitch({ on, t }: { on: boolean; t: TFunction }) {
+/** For the seller only: the list is on, with the ways to change it. */
+export function MapilesOn({ t }: { t: TFunction }) {
   return (
-    <div className="space-y-3 rounded-3xl border-2 border-brand/30 bg-white p-4" data-mapiles-switch={on ? "on" : "off"}>
-      <h2 className="font-bold text-brand-dark">{t(on ? "mapiles.owner_on" : "mapiles.owner_off")}</h2>
-      <p className="text-sm">{t(on ? "mapiles.owner_on_text" : "mapiles.owner_off_text")}</p>
-      <a href={MAPILES_SETTINGS_URL} className={buttonClass(on ? "outline" : "primary", "md", "min-h-12 h-auto w-full py-2 text-center sm:w-auto")}>{t(on ? "mapiles.owner_change" : "mapiles.owner_button")}</a>
+    <div className="space-y-3 rounded-3xl border-2 border-brand/30 bg-white p-4" data-mapiles-on>
+      <h2 className="font-bold text-brand-dark">{t("mapiles.owner_on")}</h2>
+      <p className="text-sm">{t("mapiles.owner_on_text")}</p>
+      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+        <a href={`${MAPILES_SETTINGS_URL}#mine`} className={buttonClass("outline", "md", "min-h-12 h-auto w-full py-2 text-center sm:w-auto")}>{t("fprop.add_own")}</a>
+        <TakeMapilesOff />
+      </div>
     </div>
   );
 }
 
+/** Does this list show on this store? It is on by itself for real estate stores, and on any other store only when the seller pressed the button. */
+export const showsOn = (list: MapilesList | null, realEstate: boolean): list is MapilesList => !!list?.items.length && (realEstate || list.chosen);
+
 /** On the storefront: the newest properties and a button to all of them. Nothing for a store without the list. */
-export async function MapilesShelf({ ownerId, slug, owner, realEstate, t }: { ownerId: string; slug: string; owner: boolean; realEstate: boolean; t: TFunction }) {
-  const { list, down } = await loadMapilesList(ownerId, readMapilesAsk({}, 8));
-  if (!list?.items.length) return owner && realEstate && !down ? <MapilesSwitch on={false} t={t} /> : null;
+export function MapilesShelf({ list, slug, owner, skip = [], t }: { list: MapilesList; slug: string; owner: boolean; /** Properties this store already has as its own listings. */ skip?: string[]; t: TFunction }) {
+  const items = list.items.filter((p) => !skip.includes(p.code)).slice(0, 8), n = list.total.toLocaleString("en-PH");
+  if (!items.length) return null;
   return (
     <section aria-labelledby="mapiles" className="space-y-3" data-mapiles-shelf={list.total}>
-      <h2 id="mapiles" className="text-lg font-bold text-brand-dark">{t("mapiles.title")} ({list.total.toLocaleString("en-PH")})</h2>
-      <MapilesGrid items={list.items} />
-      <Link href={`/store/${slug}/properties`} className={buttonClass("primary", "md", "min-h-12 h-auto w-full py-2 text-center sm:w-auto")}>{t("mapiles.see_all", { n: list.total.toLocaleString("en-PH") })}</Link>
+      <h2 id="mapiles" className="text-lg font-bold text-brand-dark">{t("mapiles.title")} ({n})</h2>
+      <MapilesGrid items={items} edit={owner ? t("mapiles.make_own") : undefined} />
+      <Link href={`/store/${slug}/properties`} className={buttonClass("primary", "md", "min-h-12 h-auto w-full py-2 text-center sm:w-auto")}>{t("mapiles.see_all", { n })}</Link>
       <MapilesNote note={list.note} t={t} />
-      {owner && <MapilesSwitch on t={t} />}
+      {owner && <MapilesOn t={t} />}
     </section>
   );
 }

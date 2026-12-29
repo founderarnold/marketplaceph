@@ -6,9 +6,10 @@ import { SetupChecklist } from "@/components/business/setup-checklist";
 import { MyListingRow, type MyListing } from "@/components/sell/my-listing-row";
 import { buttonClass } from "@/components/ui/button";
 import { scopeOf } from "@/lib/industries";
-import { MapilesSwitch } from "@/components/store/mapiles-properties";
+import { MapilesGuide } from "@/components/sell/mapiles-guide";
+import { MapilesGrid, MapilesOn, showsOn } from "@/components/store/mapiles-properties";
 import { getT } from "@/lib/i18n/server";
-import type { TFunction } from "@/lib/i18n/shared";
+import { myStore } from "@/lib/mapiles-copy";
 import { loadMapilesList } from "@/lib/mapiles-list";
 import { readMapilesAsk } from "@/lib/mapiles-list-data";
 import { createClient } from "@/lib/supabase/server";
@@ -16,29 +17,29 @@ import { ToolGuide } from "@/components/sell/tool-guide";
 
 export const metadata: Metadata = { title: "My listings" };
 
-/** Real estate sellers: the button to the whole Mapiles list, on or off. */
-async function OwnerMapiles({ ownerId, t }: { ownerId: string; t: TFunction }) {
-  const { list, down } = await loadMapilesList(ownerId, readMapilesAsk({}, 8));
-  return down ? null : <MapilesSwitch on={!!list} t={t} />;
-}
-
 async function MyListingsPageContent() {
   const { t } = await getT();
   const supabase = await createClient();
   const { data: claims } = await supabase.auth.getClaims();
   const userId = claims?.claims?.sub as string;
 
-  const { data: store } = await supabase.from("stores").select("id, slug, name, industry").eq("owner_id", userId).limit(1).maybeSingle();
+  const [store, answer] = await Promise.all([myStore(supabase, userId), loadMapilesList(userId, readMapilesAsk({}, 8))]);
+  // Admins and accredited Mapiles sellers: their properties and the next step, also before they have a store.
+  const seller = answer.why === "off" || !!answer.list;
   if (!store) {
     return (
-      <div className="mx-auto max-w-md space-y-3 rounded-3xl bg-muted p-8 text-center">
-        <p>{t("my.no_store")}</p>
-        <Link href="/sell/new" className={buttonClass("accent", "lg")}>
-          {t("nav.post_free")}
-        </Link>
+      <div className="mx-auto max-w-3xl space-y-4">
+        {seller && <MapilesGuide store={null} answer={answer} from="/my/listings" t={t} />}
+        <div className="mx-auto max-w-md space-y-3 rounded-3xl bg-muted p-8 text-center">
+          <p>{t("my.no_store")}</p>
+          <Link href="/sell/new" className={buttonClass(seller ? "outline" : "accent", "lg")}>
+            {t("nav.post_free")}
+          </Link>
+        </div>
       </div>
     );
   }
+  const realEstate = scopeOf(store.industry) === "property", list = showsOn(answer.list, realEstate) ? answer.list : null;
 
   const { data } = await supabase
     .from("listings")
@@ -69,9 +70,18 @@ async function MyListingsPageContent() {
           {t("nav.post_free")}
         </Link>
       </div>
-      <ToolGuide toolKey="my_store" t={t} open={rows.length === 0} />
-      {scopeOf(store.industry) === "property" && <Suspense fallback={null}><OwnerMapiles ownerId={userId} t={t} /></Suspense>}
-      <SetupChecklist supabase={supabase} storeId={store.id} t={t} />
+      {(realEstate || seller) && <MapilesGuide store={store} answer={list ? answer : { ...answer, list: null }} from="/my/listings" t={t} />}
+      {list && (
+        <section aria-labelledby="mine-mapiles" className="space-y-3" data-my-mapiles={list.total}>
+          <h2 id="mine-mapiles" className="text-lg font-bold text-brand-dark">{t("mapiles.mine", { n: list.total.toLocaleString("en-PH") })}</h2>
+          <p className="text-sm">{t("mapiles.mine_text")}</p>
+          <MapilesGrid items={list.items} edit={t("mapiles.make_own")} />
+          <Link href={`/store/${store.slug}/properties`} className={buttonClass("primary", "md", "min-h-12 h-auto w-full py-2 text-center sm:w-auto")}>{t("mapiles.see_all", { n: list.total.toLocaleString("en-PH") })}</Link>
+          <MapilesOn t={t} />
+        </section>
+      )}
+      <ToolGuide toolKey="my_store" t={t} open={rows.length === 0 && !list} />
+      <SetupChecklist supabase={supabase} storeId={store.id} stocked={!!list} t={t} />
       <p className="rounded-xl bg-brand-soft p-3 text-sm text-brand-dark">
         {cap ? t("plan.usage_listings", { used, limit: cap }) : t("plan.usage_listings_unlimited", { used })}
         {cap && used >= cap - 2 && (
@@ -84,7 +94,7 @@ async function MyListingsPageContent() {
         <Link href="/my/store" className="font-semibold underline">{t("store.edit_link")}</Link>
       </p>
       {rows.length === 0 ? (
-        <p className="rounded-2xl bg-muted p-8 text-center text-muted-foreground">{t("my.empty")}</p>
+        <p className="rounded-2xl bg-muted p-8 text-center text-muted-foreground">{t(list ? "mapiles.mine_empty" : "my.empty")}</p>
       ) : (
         <ul className="space-y-3">
           {rows.map((l) => (

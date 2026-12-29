@@ -4,27 +4,35 @@ import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 import { PageSkeleton } from "@/components/layout/page-skeleton";
 import { ListingForm } from "@/components/sell/listing-form";
-import { StoreSetupForm } from "@/components/sell/store-setup-form";
+import { LicenseToSell, MapilesAuto } from "@/components/sell/mapiles-auto";
+import { MapilesAfter } from "@/components/sell/mapiles-done";
 import { buttonClass } from "@/components/ui/button";
 import { getCategories, getLocations } from "@/lib/data";
+import { priceLabel } from "@/lib/format";
 import { flameProperty } from "@/lib/flame-property";
 import { PROPERTY_CODE, listingDraft } from "@/lib/flame-property-draft";
 import { getT } from "@/lib/i18n/server";
+import { thumbUrl } from "@/lib/images";
+import { copiedListing, myStore } from "@/lib/mapiles-copy";
 import { createClient } from "@/lib/supabase/server";
 
-export const metadata: Metadata = { title: "Copy a property to my storefront", robots: { index: false } };
+export const metadata: Metadata = { title: "Add a property to my storefront", robots: { index: false } };
 
-export default function CopyPropertyPage(props: PageProps<"/sell/property/[code]">) {
+type Props = Pick<PageProps<"/sell/property/[code]">, "params" | "searchParams">;
+export default function AddPropertyPage(props: Props) {
   return (
     <Suspense fallback={<PageSkeleton />}>
-      <CopyProperty params={props.params} />
+      <AddProperty {...props} />
     </Suspense>
   );
 }
 
-/** Approved Mapiles partners arrive here from "Copy to my MarketplacePH storefront" on flameph.org. */
-async function CopyProperty({ params }: Pick<PageProps<"/sell/property/[code]">, "params">) {
-  const { code } = await params;
+/**
+ * Admins and accredited Mapiles sales members arrive here from "Add to my MarketplacePH storefront" on flameph.org. The
+ * property is added by itself; this page then shows it, with the ways to change it. `?form=1`: the filled-in form instead.
+ */
+async function AddProperty({ params, searchParams }: Props) {
+  const [{ code }, { form, added }] = await Promise.all([params, searchParams]);
   if (!PROPERTY_CODE.test(code)) notFound();
   const here = `/sell/property/${code}`;
   const supabase = await createClient();
@@ -32,51 +40,47 @@ async function CopyProperty({ params }: Pick<PageProps<"/sell/property/[code]">,
   const userId = claims?.claims?.sub as string | undefined;
   if (!userId) redirect(`/login?next=${here}`);
 
-  const [{ t }, res, locations, categories, { data: store }] = await Promise.all([
-    getT(), flameProperty(userId, code), getLocations(), getCategories(),
-    supabase.from("stores").select("id, industry, seller_type, details").eq("owner_id", userId).limit(1).maybeSingle(),
-  ]);
-
-  if (res.status !== "ok") {
+  const [{ t }, store] = await Promise.all([getT(), myStore(supabase, userId)]);
+  const mine = store && await copiedListing(supabase, store.id, code);
+  if (store && mine) {
+    const details = (mine.details ?? {}) as Record<string, unknown>;
+    const photo = [...mine.listing_images].sort((a, b) => a.position - b.position)[0]?.path;
     return (
-      <div className="mx-auto max-w-2xl space-y-4 rounded-3xl border border-border bg-white p-5 md:p-6" data-property-refused={res.status}>
-        <h1 className="text-2xl font-extrabold text-brand-dark">{t("fprop.title")}</h1>
-        <p role="alert">{t(`fprop.${res.status}`)}</p>
-        {res.status === "not_linked" && <a href={`/auth/flame/start?next=${encodeURIComponent(here)}`} className={buttonClass("primary", "lg", "w-full")}>{t("fbiz.signin_flame")}</a>}
-        {res.status === "not_partner" && <a href="https://www.flameph.org/real-estate-for-msmes/referral-partner" className={buttonClass("primary", "lg", "w-full")}>{t("fprop.apply")}</a>}
-        <a href="https://www.flameph.org/account/mapiles-properties" className="inline-flex min-h-11 items-center font-semibold text-brand underline">{t("fprop.back")}</a>
+      <div className="mx-auto max-w-2xl space-y-4" data-mapiles-added={mine.id}>
+        <section className="space-y-4 rounded-3xl border-2 border-success/40 bg-white p-4 md:p-5">
+          <h1 className="text-2xl font-extrabold text-brand-dark" role="status">{t(mine.status === "hidden" ? "fprop.is_hidden" : added ? "fprop.added" : "fprop.already")}</h1>
+          <div className="flex gap-3">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            {photo && <img src={thumbUrl(photo)} alt="" width={112} height={84} className="h-21 w-28 shrink-0 rounded-xl object-cover" />}
+            <div className="min-w-0"><p className="font-bold [overflow-wrap:anywhere]">{mine.title}</p><p className="font-extrabold text-brand-dark">{priceLabel(mine, t)}</p></div>
+          </div>
+          <div className="grid gap-2 sm:grid-cols-2">
+            <Link href={`/listing/${mine.id}`} className={buttonClass("primary", "lg", "w-full")}>{t("fprop.see_listing")}</Link>
+            <Link href={`/store/${store.slug}`} className={buttonClass("outline", "lg", "w-full")}>{t("fprop.see_store")}</Link>
+            <Link href={`/sell/edit/${mine.id}`} className={buttonClass("outline", "lg", "w-full")}>{t("fprop.change_listing")}</Link>
+            <a href="https://www.flameph.org/account/mapiles-properties#live" className={buttonClass("outline", "lg", "w-full")}>{t("fprop.add_another")}</a>
+          </div>
+          <p className="text-sm text-muted-foreground">{t("fprop.own_copy")} <Link href="/my/listings" className="inline-flex min-h-11 items-center font-semibold text-brand underline">{t("fprop.hide_it")}</Link></p>
+        </section>
+        {details.offer === "presale" && !details.lts_no && <LicenseToSell listingId={mine.id} />}
+        <MapilesAfter supabase={supabase} userId={userId} store={store} t={t} />
       </div>
     );
   }
-  if (!store) {
-    return (
-      <div className="space-y-4">
-        <p className="mx-auto max-w-xl rounded-2xl bg-brand-soft p-4 font-semibold text-brand-dark">{t("fprop.store_first")}</p>
-        <StoreSetupForm locations={locations} categories={categories} next={here} industry="real-estate-commercial" />
-      </div>
-    );
-  }
+  if (!form || !store) return <MapilesAuto code={code} />;
 
-  // Already posted here? The text of a copied listing always ends with the property's own link.
-  const { data: posted } = await supabase.from("listings").select("id, description").eq("store_id", store.id).neq("status", "removed").ilike("description", `%/properties/${code}%`).limit(20);
-  const twice = posted?.find((l) => new RegExp(`/properties/${code}(?!\\d)`).test(l.description ?? ""));
-  const { property } = res;
+  const [res, locations, categories] = await Promise.all([flameProperty(userId, code), getLocations(), getCategories()]);
+  if (res.status !== "ok") return <MapilesAuto code={code} />;
   return (
     <div className="mx-auto max-w-2xl space-y-4">
-      {twice ? (
-        <p role="status" className="rounded-2xl bg-accent/15 p-4 font-semibold" data-already-posted>
-          {t("fprop.twice")} <Link href={`/listing/${twice.id}`} className="underline">{t("fprop.see_mine")}</Link>
-        </p>
-      ) : (
-        <p className="rounded-2xl bg-brand-soft p-4 font-semibold text-brand-dark">{t("fprop.filled", { code })}</p>
-      )}
+      <p className="rounded-2xl bg-brand-soft p-4 font-semibold text-brand-dark">{t("fprop.filled", { code })}</p>
       <ListingForm
         userId={userId}
         categories={categories}
         locations={locations}
-        store={{ industry: store.industry, sellerType: store.seller_type, details: (store.details ?? {}) as Record<string, unknown> }}
+        store={{ industry: store.industry, sellerType: store.seller_type, details: store.details }}
         storeLocation={{ region: null, province: null, city: null }}
-        draft={{ ...listingDraft(property, categories, locations), photoUrls: property.photoUrls }}
+        draft={listingDraft(res.property, categories, locations, res.seller)}
       />
     </div>
   );

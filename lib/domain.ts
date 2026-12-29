@@ -31,6 +31,8 @@ export const REPORT_REASONS = ["scam", "fake_item", "prohibited_item", "harassme
 
 export type ListingCardData = {
   id: string;
+  /** Set for a property that lives on flameph.org: the card opens there instead of on a listing page here. */
+  href?: string;
   title: string;
   price_type: PriceType;
   price_min: number | null;
