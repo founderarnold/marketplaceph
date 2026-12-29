@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { StoreProfileForm } from "@/components/sell/store-profile-form";
 import { buttonClass } from "@/components/ui/button";
 import { getT } from "@/lib/i18n/server";
+import { getCategories } from "@/lib/data";
 import { createClient } from "@/lib/supabase/server";
 import { ToolGuide } from "@/components/sell/tool-guide";
 
@@ -18,12 +19,12 @@ async function EditStorePageContent() {
   const userId = claims?.claims?.sub as string | undefined;
   if (!userId) redirect("/login?next=/my/store");
 
-  const { data: store } = await supabase
+  const [categories, { data: store }] = await Promise.all([getCategories(), supabase
     .from("stores")
-    .select("slug, name, tagline, description, contact_phone, contact_email, facebook_url, website_url, logo_url")
+    .select("slug, name, tagline, description, contact_phone, contact_email, facebook_url, website_url, logo_url, address_note, industry, seller_type, details")
     .eq("owner_id", userId)
     .limit(1)
-    .maybeSingle();
+    .maybeSingle()]);
   if (!store) {
     return (
       <div className="mx-auto max-w-md space-y-3 rounded-3xl bg-muted p-8 text-center">
@@ -36,7 +37,7 @@ async function EditStorePageContent() {
     <div className="mx-auto max-w-2xl space-y-3">
       <Link href={`/store/${store.slug}`} className="text-sm font-semibold text-brand hover:underline">{t("my.view_store")}</Link>
       <ToolGuide toolKey="store_profile" t={t} />
-      <StoreProfileForm userId={userId} store={store} />
+      <StoreProfileForm userId={userId} store={store} categories={categories} industry={{ industry: store.industry, seller_type: store.seller_type, details: (store.details ?? {}) as Record<string, unknown> }} />
     </div>
   );
 }

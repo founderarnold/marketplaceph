@@ -22,7 +22,7 @@ async function NewListingPageContent() {
     getT(),
     getLocations(),
     getCategories(),
-    supabase.from("stores").select("id, region_code, province_code, city_code").eq("owner_id", userId).limit(1).maybeSingle(),
+    supabase.from("stores").select("id, region_code, province_code, city_code, industry, seller_type, details").eq("owner_id", userId).limit(1).maybeSingle(),
   ]);
 
   if (!store) return (
@@ -30,7 +30,7 @@ async function NewListingPageContent() {
       <Link href="/business/flame-import" className="flex min-h-11 items-center justify-between gap-3 rounded-2xl border border-brand/30 bg-brand-soft p-4 text-sm font-semibold text-brand-dark">
         <span>{t("fbiz.setup_offer")}</span><span aria-hidden>→</span>
       </Link>
-      <StoreSetupForm locations={locations} />
+      <StoreSetupForm locations={locations} categories={categories} />
     </div>
   );
   return (
@@ -40,6 +40,7 @@ async function NewListingPageContent() {
       userId={userId}
       categories={categories}
       locations={locations}
+        store={{ industry: store.industry, sellerType: store.seller_type, details: (store.details ?? {}) as Record<string, unknown> }}
         storeLocation={{ region: store.region_code, province: store.province_code, city: store.city_code }}
       />
     </div>

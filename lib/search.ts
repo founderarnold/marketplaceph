@@ -1,4 +1,5 @@
 import { LISTING_CONDITIONS, type ListingCondition } from "@/lib/categories";
+import { parseDetailFilters, type DetailFilter } from "@/lib/industries";
 import { SELLER_TYPES, STOCK_STATUSES, type SellerType } from "@/lib/domain";
 
 export type SearchFilters = {
@@ -13,6 +14,8 @@ export type SearchFilters = {
   verifiedOnly: boolean;
   inStockOnly: boolean;
   condition: ListingCondition | null;
+  /** Industry filters of the chosen category: bedrooms, transmission... (?d_bedrooms=3) */
+  details: DetailFilter[];
   sort: "new" | "price_asc" | "price_desc";
   page: number;
 };
@@ -44,6 +47,7 @@ export function parseSearchParams(sp: Raw): SearchFilters {
     verifiedOnly: one(sp.verified) === "1",
     inStockOnly: one(sp.in_stock) === "1",
     condition: LISTING_CONDITIONS.includes(one(sp.condition) as ListingCondition) ? (one(sp.condition) as ListingCondition) : null,
+    details: parseDetailFilters(one(sp.category) || null, sp),
     sort: sort === "price_asc" || sort === "price_desc" ? sort : "new",
     page: Number.isFinite(page) && page > 0 ? Math.min(page, 200) : 1,
   };
@@ -72,6 +76,8 @@ export function applyFilters<T extends FilterBuilder<T>>(query: T, f: SearchFilt
   if (f.minPrice != null) q = q.gte("price_min", f.minPrice);
   if (f.maxPrice != null) q = q.lte("price_min", f.maxPrice);
   if (f.sellerType) q = q.eq("stores.seller_type", f.sellerType);
+  // A choice must match; a number is "at least". `->` keeps jsonb numbers as numbers, so 10 is more than 9.
+  for (const d of f.details) q = typeof d.value === "number" ? q.gte(`details->${d.key}`, d.value) : q.eq(`details->>${d.key}`, d.value);
   if (f.verifiedOnly) q = q.gte("stores.verification_level", 2);
   if (f.inStockOnly) q = q.in("stock_status", STOCK_STATUSES.filter((s) => s !== "out_of_stock"));
   if (f.sort === "price_asc") q = q.order("price_min", { ascending: true, nullsFirst: false });

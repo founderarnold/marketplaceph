@@ -8,6 +8,7 @@ import { LISTING_CONDITIONS } from "@/lib/categories";
 import { Field, Input, Select } from "@/components/ui/field";
 import type { Category, Locations } from "@/lib/data";
 import { SELLER_TYPES } from "@/lib/domain";
+import { filterFieldsFor, optionText, say } from "@/lib/industries";
 import { useT } from "@/lib/i18n/client";
 import type { SearchFilters } from "@/lib/search";
 
@@ -23,7 +24,7 @@ export function SearchFiltersForm({
   const { t, locale } = useT();
   const active = [filters.category, filters.region, filters.minPrice, filters.maxPrice, filters.sellerType, filters.verifiedOnly, filters.inStockOnly, filters.condition].filter(
     (v) => v !== null && v !== false,
-  ).length;
+  ).length + filters.details.length;
 
   return (
     <details className="group rounded-2xl border border-border bg-white" open={active > 0 ? true : undefined}>
@@ -63,6 +64,26 @@ export function SearchFiltersForm({
             <Input name="max" type="number" inputMode="numeric" min={0} defaultValue={filters.maxPrice ?? ""} placeholder="₱" />
           </Field>
         </div>
+        {filterFieldsFor(filters.category).length > 0 && (
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" data-industry-filters>
+            {filterFieldsFor(filters.category).map((f) => {
+              const v = filters.details.find((d) => d.key === f.key)?.value ?? "";
+              const label = say(f.label, locale);
+              return f.type === "select" ? (
+                <Field key={f.key} label={label}>
+                  <Select name={`d_${f.key}`} defaultValue={v}>
+                    <option value="">{t("filters.all")}</option>
+                    {f.options!.map((o) => <option key={o[0]} value={o[0]}>{optionText(o, locale)}</option>)}
+                  </Select>
+                </Field>
+              ) : (
+                <Field key={f.key} label={t("filters.at_least", { label })}>
+                  <Input name={`d_${f.key}`} type="number" inputMode="numeric" min={0} step="any" defaultValue={v} />
+                </Field>
+              );
+            })}
+          </div>
+        )}
         <LocationSelect
           locations={locations}
           defaultValue={{ region: filters.region, province: filters.province, city: filters.city }}

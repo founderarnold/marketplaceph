@@ -261,7 +261,7 @@ async function FeedSection({ feed, userId, storeId }: { feed: BusinessFeed; user
 
   if (feed === "products") {
     const latest = await getLatestListings(12);
-    return <ListingGrid items={latest} t={t} />;
+    return <ListingGrid items={latest} t={t} locale={locale} />;
   }
   if (feed === "requests") {
     const requests = await getOpenRequests(12);
@@ -292,7 +292,7 @@ async function FeedSection({ feed, userId, storeId }: { feed: BusinessFeed; user
         <>
           <Empty body={t("bh.network_empty")} href="/search" cta={t("nav.shop")} />
           <h2 className="font-extrabold text-brand-dark">{t("bh.discover")}</h2>
-          <ListingGrid items={await getLatestListings(8)} t={t} />
+          <ListingGrid items={await getLatestListings(8)} t={t} locale={locale} />
         </>
       ) : (
         <ul className="space-y-3">

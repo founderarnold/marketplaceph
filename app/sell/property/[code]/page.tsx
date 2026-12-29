@@ -34,7 +34,7 @@ async function CopyProperty({ params }: Pick<PageProps<"/sell/property/[code]">,
 
   const [{ t }, res, locations, categories, { data: store }] = await Promise.all([
     getT(), flameProperty(userId, code), getLocations(), getCategories(),
-    supabase.from("stores").select("id").eq("owner_id", userId).limit(1).maybeSingle(),
+    supabase.from("stores").select("id, industry, seller_type, details").eq("owner_id", userId).limit(1).maybeSingle(),
   ]);
 
   if (res.status !== "ok") {
@@ -52,7 +52,7 @@ async function CopyProperty({ params }: Pick<PageProps<"/sell/property/[code]">,
     return (
       <div className="space-y-4">
         <p className="mx-auto max-w-xl rounded-2xl bg-brand-soft p-4 font-semibold text-brand-dark">{t("fprop.store_first")}</p>
-        <StoreSetupForm locations={locations} next={here} />
+        <StoreSetupForm locations={locations} categories={categories} next={here} industry="real-estate-commercial" />
       </div>
     );
   }
@@ -74,6 +74,7 @@ async function CopyProperty({ params }: Pick<PageProps<"/sell/property/[code]">,
         userId={userId}
         categories={categories}
         locations={locations}
+        store={{ industry: store.industry, sellerType: store.seller_type, details: (store.details ?? {}) as Record<string, unknown> }}
         storeLocation={{ region: null, province: null, city: null }}
         draft={{ ...listingDraft(property, categories, locations), photoUrls: property.photoUrls }}
       />

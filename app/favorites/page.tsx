@@ -12,7 +12,7 @@ import { createClient } from "@/lib/supabase/server";
 export const metadata: Metadata = { title: "Saved" };
 
 async function FavoritesPageContent() {
-  const { t } = await getT();
+  const { t, locale } = await getT();
   const supabase = await createClient();
   const { data: claims } = await supabase.auth.getClaims();
   const me = claims?.claims?.sub as string;
@@ -36,7 +36,7 @@ async function FavoritesPageContent() {
         <h1 id="fl" className="mb-3 text-2xl font-extrabold text-brand-dark">
           {t("fav.saved_items")}
         </h1>
-        {(listings ?? []).length ? <ListingGrid items={listings ?? []} t={t} /> : <p className="rounded-2xl bg-muted p-6 text-center text-muted-foreground">{t("fav.empty_items")}</p>}
+        {(listings ?? []).length ? <ListingGrid items={listings ?? []} t={t} locale={locale} /> : <p className="rounded-2xl bg-muted p-6 text-center text-muted-foreground">{t("fav.empty_items")}</p>}
       </section>
       <section aria-labelledby="fs">
         <h2 id="fs" className="mb-3 text-xl font-bold text-brand-dark">

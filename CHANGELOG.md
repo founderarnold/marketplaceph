@@ -1,5 +1,15 @@
 # Changelog
 
+## Storefronts and listings for every industry (29 Dec 2026)
+
+- Store setup asks what the business offers first (30 industries) and suggests the matching kinds of seller, including property owner, licensed broker, contractor, professional, food business and franchisor.
+- Listing form asks the questions that fit the chosen category (property, vehicle, food, service, venue, franchise and more). Answers show in a Details box on the listing, on cards, on the storefront and in search filters.
+- Real estate, vehicles and franchises: no cart; buyers ask or book a visit, with safety notes. A broker's name and PRC number are asked for when a broker or salesperson posts; they are never filled in for the seller or checked by the site.
+- Storefronts: shelves per category, a "Good to know" box (hours, areas, payments, licenses), address. Fixed the Call link, which had no digits in it.
+- Copy from Mapiles also fills in floor and lot area, move-in and the broker shown on flameph.org.
+- Fixed: a failed save no longer empties the lists in the store forms.
+- Migrations 20261229000001_seller_types_for_every_industry.sql and 20261229000002_industry_details.sql: apply BOTH before merging. Undo script for the second in supabase/rollback/. Tests: tests/industries.test.ts. Research: docs/INDUSTRY_LISTING_RESEARCH.md.
+
 ## Jobs applicant companion (25 Nov 2026)
 
 - Find jobs: Work from home, Part-time jobs, Seasonal hiring and On-call jobs checkboxes (a job shows when it matches any ticked box). New hiring tag "On-call job" for employers.
