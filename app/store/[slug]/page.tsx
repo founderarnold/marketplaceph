@@ -27,6 +27,7 @@ import { facts, majorOf, scopeOf, storeFieldsFor } from "@/lib/industries";
 import { getT } from "@/lib/i18n/server";
 import { imageUrl } from "@/lib/images";
 import { createClient, createPublicClient } from "@/lib/supabase/server";
+import { MapilesShelf } from "@/components/store/mapiles-properties";
 import { FlameAdSlot } from "@/components/ads/flame-ad-slot";
 
 async function getStoreMeta(slug: string) {
@@ -119,6 +120,8 @@ async function Storefront({ params }: Pick<PageProps<"/store/[slug]">, "params">
     : [{ key: "all", title: kinds.length && scopeOf(kinds[0]) !== "goods" ? t(`store.shelf.${scopeOf(kinds[0])}`) : t("store.in_stock"), items: inStock }];
   const goneScopes = new Set(out.map((l) => scopeOf(kindOf(l))));
   const goneScope = goneScopes.size === 1 ? [...goneScopes][0] : "goods";
+
+  const mapiles = <Suspense fallback={null}><MapilesShelf ownerId={store.owner_id} slug={store.slug} owner={userId === store.owner_id} realEstate={scopeOf(store.industry) === "property"} t={t} /></Suspense>;
 
   return (
     <div className="space-y-6">
@@ -216,6 +219,8 @@ async function Storefront({ params }: Pick<PageProps<"/store/[slug]">, "params">
       <FlameAdSlot slot="BUSINESS_PROFILE" region={store.psgc_regions?.short_name?.toLowerCase().replace(/[^a-z0-9]+/g,"-")} />
       <StoreTrustCard trust={trust} t={t} />
 
+      {/* An approved Mapiles partner's list from flameph.org, first when the store has nothing of its own yet. */}
+      {inStock.length === 0 && mapiles}
       {shelves.map((shelf) => (
         <section key={shelf.key} aria-labelledby={`shelf-${shelf.key}`} data-shelf={shelf.key}>
           <h2 id={`shelf-${shelf.key}`} className="mb-3 text-lg font-bold text-brand-dark">
@@ -224,6 +229,8 @@ async function Storefront({ params }: Pick<PageProps<"/store/[slug]">, "params">
           <ListingGrid items={shelf.items} t={t} locale={locale} />
         </section>
       ))}
+
+      {inStock.length > 0 && mapiles}
 
       {out.length > 0 && (
         <section aria-labelledby="out">
