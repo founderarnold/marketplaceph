@@ -6,11 +6,21 @@ import { SetupChecklist } from "@/components/business/setup-checklist";
 import { MyListingRow, type MyListing } from "@/components/sell/my-listing-row";
 import { buttonClass } from "@/components/ui/button";
 import { scopeOf } from "@/lib/industries";
+import { MapilesSwitch } from "@/components/store/mapiles-properties";
 import { getT } from "@/lib/i18n/server";
+import type { TFunction } from "@/lib/i18n/shared";
+import { loadMapilesList } from "@/lib/mapiles-list";
+import { readMapilesAsk } from "@/lib/mapiles-list-data";
 import { createClient } from "@/lib/supabase/server";
 import { ToolGuide } from "@/components/sell/tool-guide";
 
 export const metadata: Metadata = { title: "My listings" };
+
+/** Real estate sellers: the button to the whole Mapiles list, on or off. */
+async function OwnerMapiles({ ownerId, t }: { ownerId: string; t: TFunction }) {
+  const { list, down } = await loadMapilesList(ownerId, readMapilesAsk({}, 8));
+  return down ? null : <MapilesSwitch on={!!list} t={t} />;
+}
 
 async function MyListingsPageContent() {
   const { t } = await getT();
@@ -18,7 +28,7 @@ async function MyListingsPageContent() {
   const { data: claims } = await supabase.auth.getClaims();
   const userId = claims?.claims?.sub as string;
 
-  const { data: store } = await supabase.from("stores").select("id, slug, name").eq("owner_id", userId).limit(1).maybeSingle();
+  const { data: store } = await supabase.from("stores").select("id, slug, name, industry").eq("owner_id", userId).limit(1).maybeSingle();
   if (!store) {
     return (
       <div className="mx-auto max-w-md space-y-3 rounded-3xl bg-muted p-8 text-center">
@@ -60,6 +70,7 @@ async function MyListingsPageContent() {
         </Link>
       </div>
       <ToolGuide toolKey="my_store" t={t} open={rows.length === 0} />
+      {scopeOf(store.industry) === "property" && <Suspense fallback={null}><OwnerMapiles ownerId={userId} t={t} /></Suspense>}
       <SetupChecklist supabase={supabase} storeId={store.id} t={t} />
       <p className="rounded-xl bg-brand-soft p-3 text-sm text-brand-dark">
         {cap ? t("plan.usage_listings", { used, limit: cap }) : t("plan.usage_listings_unlimited", { used })}
