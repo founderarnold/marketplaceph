@@ -64,8 +64,8 @@ export interface FilterBuilder<T> {
   range(a: number, b: number): T;
 }
 
-/** `categoryIds` (the category and its sub-categories) must be resolved from the slug by the caller. */
-export function applyFilters<T extends FilterBuilder<T>>(query: T, f: SearchFilters, categoryIds: string[] | null): T {
+/** `categoryIds` (the category and its sub-categories) must be resolved from the slug by the caller. `span`: the first and last row to read, when not simply this page. */
+export function applyFilters<T extends FilterBuilder<T>>(query: T, f: SearchFilters, categoryIds: string[] | null, span?: [number, number]): T {
   let q = query;
   if (f.q) q = q.or(`title.ilike.%${f.q}%,description.ilike.%${f.q}%`);
   if (categoryIds?.length) q = q.in("category_id", categoryIds);
@@ -84,5 +84,5 @@ export function applyFilters<T extends FilterBuilder<T>>(query: T, f: SearchFilt
   else if (f.sort === "price_desc") q = q.order("price_min", { ascending: false, nullsFirst: false });
   else q = q.order("created_at", { ascending: false });
   const from = (f.page - 1) * PAGE_SIZE;
-  return q.range(from, from + PAGE_SIZE - 1);
+  return span ? q.range(...span) : q.range(from, from + PAGE_SIZE - 1);
 }

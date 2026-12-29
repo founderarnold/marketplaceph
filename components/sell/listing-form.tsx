@@ -21,8 +21,8 @@ type Tier = { min_qty: string; unit_price: string };
 
 /** An existing listing, when the form is used to edit instead of post. */
 export type ListingInitial = Omit<ListingInput, "tiers" | "description" | "details"> & { details: DetailValues; id: string; description: string | null; tiers: { min_qty: number; unit_price: number }[] };
-/** Values to start a NEW listing with, and photos to copy into the seller's own folder (a property from flameph.org). */
-export type ListingDraft = Omit<ListingInitial, "id"> & { photoUrls: string[] };
+/** Values to start a NEW listing with (a property from flameph.org). */
+export type ListingDraft = Omit<ListingInitial, "id">;
 /** What the store already told us, so the seller doesn't type it again. */
 export type StoreHints = { industry: string | null; sellerType: string; details: DetailValues };
 const POSTED_BY: Record<string, string> = { property_owner: "owner", rental_business: "owner", real_estate_broker: "broker", real_estate_salesperson: "salesperson", property_developer: "developer", referral_partner: "referral" };
@@ -134,7 +134,7 @@ export function ListingForm({
       <CategoryPicker categories={categories} value={categoryId} onChange={pickCategory} />
 
       <Field label={t("sell.photos")} hint={say(tpl.photos, locale)}>
-        <ImageUploader userId={userId} value={images} onChange={setImages} copyFrom={draft?.photoUrls} />
+        <ImageUploader userId={userId} value={images} onChange={setImages} />
       </Field>
 
       {(scope === "goods" || scope === "service") && (

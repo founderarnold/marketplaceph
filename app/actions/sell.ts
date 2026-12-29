@@ -5,6 +5,8 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { PRICE_TYPES, SELLER_TYPES, STOCK_STATUSES } from "@/lib/domain";
 import { CATEGORY_TEMPLATES, cleanDetails, fieldsFor, storeFieldsFor, type Details } from "@/lib/industries";
+import { isFlamePhoto } from "@/lib/flame-property-draft";
+import { insertListing, insertStore } from "@/lib/listing-save";
 import { createClient } from "@/lib/supabase/server";
 
 /** `values` echoes the submitted fields so the form can repopulate (React resets uncontrolled forms after an action). */
@@ -20,17 +22,6 @@ async function requireUser() {
 
 const emptyToNull = (v: unknown) => (v === undefined || (typeof v === "string" && v.trim() === "") ? null : v);
 const optionalText = (max: number) => z.preprocess(emptyToNull, z.string().trim().max(max).nullable());
-
-function slugify(name: string) {
-  const base = name
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 50);
-  return base.length >= 3 ? base : `store-${base}`.slice(0, 50);
-}
 
 const industry = z.string().refine((v) => Object.hasOwn(CATEGORY_TEMPLATES, v));
 /** The forms send the extra store facts as one JSON field. Only the fields of the chosen industry are kept. */
@@ -64,21 +55,9 @@ export async function createStore(_prev: FormState, formData: FormData): Promise
     return { error: "invalid", values };
   }
 
-  const base = slugify(parsed.data.name);
-  for (let attempt = 0; attempt < 5; attempt++) {
-    const slug = attempt === 0 ? base : `${base}-${Math.random().toString(36).slice(2, 6)}`;
-    const { error } = await supabase.from("stores").insert({ ...parsed.data, details: storeDetails(parsed.data.industry, formData.get("details")), owner_id: userId, slug });
-    if (!error) {
-      revalidatePath("/sell/new");
-      // Back to the property they were copying from flameph.org, else the empty form.
-      redirect(/^\/sell\/property\/RE-\d{4,6}$/.test(values.next ?? "") ? values.next : "/sell/new");
-    }
-    if (error.code !== "23505") {
-      console.error("createStore: insert failed", error);
-      return { error: "failed", values }; // only slug collisions are retried
-    }
-  }
-  return { error: "failed", values };
+  if (!(await insertStore(supabase, userId, { ...parsed.data, details: storeDetails(parsed.data.industry, formData.get("details")) }))) return { error: "failed", values };
+  revalidatePath("/sell/new");
+  redirect("/sell/new");
 }
 
 const listingSchema = z
@@ -122,52 +101,18 @@ export async function createListing(input: ListingInput): Promise<{ error?: stri
   if (!parsed.success) return { error: "invalid" };
   const v = parsed.data;
 
-  // Only accept image paths inside the caller's own storage folder (or none from outside).
-  if (v.images.some((p) => !p.startsWith(`${userId}/`))) return { error: "invalid" };
+  // Only accept image paths inside the caller's own storage folder, or a property photo that flameph.org shows.
+  if (v.images.some((p) => !p.startsWith(`${userId}/`) && !isFlamePhoto(p))) return { error: "invalid" };
 
   const { data: store } = await supabase.from("stores").select("id").eq("owner_id", userId).limit(1).maybeSingle();
   if (!store) return { error: "no_store" };
   const extra = await listingDetails(supabase, v.category_id, v.details);
   if (extra.error) return extra;
 
-  const { data: listing, error } = await supabase
-    .from("listings")
-    .insert({
-      store_id: store.id,
-      category_id: v.category_id,
-      kind: v.kind,
-      title: v.title,
-      description: v.description,
-      price_type: v.price_type,
-      price_min: v.price_type === "message" ? null : v.price_min,
-      price_max: v.price_type === "range" ? v.price_max : null,
-      unit: v.unit,
-      moq: v.moq,
-      stock_status: v.stock_status,
-      condition: v.condition,
-      quantity_on_hand: v.quantity_on_hand,
-      region_code: v.region_code,
-      province_code: v.province_code,
-      city_code: v.city_code,
-      details: extra.details,
-    })
-    .select("id")
-    .single();
-  if (error || !listing) {
-    if (error?.code === "P0003") return { error: "plan_limit" };   // listing cap for the member's FLAME tier
-    if (error?.message.includes("cannot be listed")) return { error: error.message };
-    if (error?.message.includes("limit")) return { error: "limit" };
-    return { error: "failed" };
-  }
-
-  await supabase.from("listing_images").insert(v.images.map((path, position) => ({ listing_id: listing.id, path, position })));
-  if (v.tiers.length) {
-    await supabase
-      .from("listing_price_tiers")
-      .insert(v.tiers.map((t) => ({ listing_id: listing.id, min_qty: t.min_qty, unit_price: t.unit_price })));
-  }
+  const saved = await insertListing(supabase, store.id, v, extra.details);
+  if (saved.error !== undefined) return { error: saved.error };
   revalidateTag("listings", "max");
-  redirect(`/listing/${listing.id}`);
+  redirect(`/listing/${saved.id}`);
 }
 
 const idSchema = z.uuid();
@@ -264,6 +209,7 @@ const httpUrl = (max: number) =>
   z.preprocess(emptyToNull, z.url({ protocol: /^https?$/ }).max(max).nullable());
 
 const storeProfileSchema = z.object({
+  name: z.string().trim().min(2).max(80),
   seller_type: z.enum(SELLER_TYPES),
   industry: z.preprocess(emptyToNull, industry.nullable()),
   address_note: optionalText(200),

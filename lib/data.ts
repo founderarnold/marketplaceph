@@ -2,6 +2,7 @@ import { cacheLife, cacheTag } from "next/cache";
 import type { Cat } from "@/lib/categories";
 import { createPublicClient } from "@/lib/supabase/server";
 import { LISTING_CARD_SELECT, type ListingCardData } from "@/lib/domain";
+import { NOT_A_COPY } from "@/lib/property-cards";
 import { REQUEST_CARD_SELECT, type RequestCardData } from "@/components/requests/request-card";
 
 export type Category = Cat;
@@ -52,6 +53,7 @@ export async function getLatestListings(limit = 12): Promise<ListingCardData[]> 
     .from("listings")
     .select(LISTING_CARD_SELECT)
     .eq("status", "active")
+    .or(NOT_A_COPY) // the same property on many stores is one card in the homes row
     .order("created_at", { ascending: false })
     .limit(limit)
     .overrideTypes<ListingCardData[], { merge: false }>();

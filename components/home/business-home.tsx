@@ -8,6 +8,7 @@ import { FlameAdSlot } from "@/components/ads/flame-ad-slot";
 import { SetupChecklist } from "@/components/business/setup-checklist";
 import { JOB_CARD_SELECT, JobCard, type JobCardData } from "@/components/jobs/job-card";
 import { RoleOnboarding } from "@/components/home/role-onboarding";
+import { HomesRow } from "@/components/home/homes-row";
 import { ListingGrid } from "@/components/listing/listing-card";
 import { RequestCard } from "@/components/requests/request-card";
 import { UpdateComposer } from "@/components/social/update-composer";
@@ -261,7 +262,7 @@ async function FeedSection({ feed, userId, storeId }: { feed: BusinessFeed; user
 
   if (feed === "products") {
     const latest = await getLatestListings(12);
-    return <ListingGrid items={latest} t={t} locale={locale} />;
+    return <div className="space-y-6"><ListingGrid items={latest} t={t} locale={locale} /><HomesRow n={4} /></div>;
   }
   if (feed === "requests") {
     const requests = await getOpenRequests(12);
@@ -293,6 +294,7 @@ async function FeedSection({ feed, userId, storeId }: { feed: BusinessFeed; user
           <Empty body={t("bh.network_empty")} href="/search" cta={t("nav.shop")} />
           <h2 className="font-extrabold text-brand-dark">{t("bh.discover")}</h2>
           <ListingGrid items={await getLatestListings(8)} t={t} locale={locale} />
+          <HomesRow n={4} />
         </>
       ) : (
         <ul className="space-y-3">

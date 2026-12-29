@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
-import { MapPin } from "lucide-react";
+import { ExternalLink, MapPin } from "lucide-react";
 import { StockBadge, VerificationBadge } from "@/components/listing/badges";
 import type { ListingCardData } from "@/lib/domain";
 import { priceLabel } from "@/lib/format";
@@ -14,11 +14,9 @@ export function ListingCard({ l, t, locale, priority }: { l: ListingCardData; t:
   const slug = l.categories?.slug;
   const short = cardFacts(slug, l.details, locale);
   const soldOut = l.stock_status === "out_of_stock";
-  return (
-    <Link
-      href={`/listing/${l.id}`}
-      className="group flex flex-col overflow-hidden rounded-2xl border border-border bg-white transition-shadow hover:shadow-md"
-    >
+  const box = "group flex flex-col overflow-hidden rounded-2xl border border-border bg-white transition-shadow hover:shadow-md";
+  const inside = (
+    <>
       <div className="relative aspect-square overflow-hidden bg-muted">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
@@ -50,11 +48,13 @@ export function ListingCard({ l, t, locale, priority }: { l: ListingCardData; t:
         </p>
         <div className="flex flex-wrap items-center gap-1 pt-1">
           <span className="truncate text-xs font-medium text-foreground">{l.stores.name}</span>
-          <VerificationBadge level={l.stores.verification_level} t={t} />
+          {l.href ? <span className="flex items-center gap-1 text-xs text-muted-foreground"><ExternalLink size={12} aria-hidden /> {t("mapiles.on_flame")}</span> : <VerificationBadge level={l.stores.verification_level} t={t} />}
         </div>
       </div>
-    </Link>
+    </>
   );
+  // A property from flameph.org opens on its own page there.
+  return l.href ? <a href={l.href} className={box} data-property={l.id}>{inside}</a> : <Link href={`/listing/${l.id}`} className={box}>{inside}</Link>;
 }
 
 export function ListingGrid({ items, t, locale }: { items: ListingCardData[]; t: TFunction; locale: string }) {

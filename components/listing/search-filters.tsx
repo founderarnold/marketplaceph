@@ -26,8 +26,9 @@ export function SearchFiltersForm({
     (v) => v !== null && v !== false,
   ).length + filters.details.length;
 
+  // Opening a category shows its listings first, not a screen full of choices. The number still says one is on.
   return (
-    <details className="group rounded-2xl border border-border bg-white" open={active > 0 ? true : undefined}>
+    <details className="group rounded-2xl border border-border bg-white" open={active > (filters.category ? 1 : 0) ? true : undefined}>
       <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2 px-4 font-semibold text-brand-dark">
         <SlidersHorizontal size={18} aria-hidden /> {t("filters.title")}
         {active > 0 && <span className="rounded-full bg-accent px-2 text-xs font-bold text-brand-dark">{active}</span>}

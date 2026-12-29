@@ -6,9 +6,10 @@ import { Suspense } from "react";
 import { ListingGrid } from "@/components/listing/listing-card";
 import { SearchFiltersForm } from "@/components/listing/search-filters";
 import { getCategories, getLocations } from "@/lib/data";
-import { LISTING_CARD_SELECT, type ListingCardData } from "@/lib/domain";
 import { getT } from "@/lib/i18n/server";
-import { applyFilters, PAGE_SIZE, parseSearchParams } from "@/lib/search";
+import { MapilesNote } from "@/components/store/mapiles-properties";
+import { searchEverything } from "@/lib/property-pool";
+import { PAGE_SIZE, parseSearchParams } from "@/lib/search";
 import { createClient } from "@/lib/supabase/server";
 import { FlameAdSlot } from "@/components/ads/flame-ad-slot";
 
@@ -31,17 +32,8 @@ async function Results({ searchParams }: Pick<PageProps<"/search">, "searchParam
   const trail = filters.category ? pathTo(categories, filters.category) : [];
   const current = trail[trail.length - 1];
   const chips = current ? categories.filter((c) => c.parent_id === (current.parent_id ?? current.id)) : [];
-  let items: ListingCardData[] = [];
-  let total = 0;
-
   // An unknown category slug means "no results", not "everything".
-  if (!filters.category || categoryIds) {
-    const supabase = await createClient();
-    const base = supabase.from("listings").select(LISTING_CARD_SELECT, { count: "exact" }).eq("status", "active");
-    const { data, count } = await applyFilters(base, filters, categoryIds).overrideTypes<ListingCardData[], { merge: false }>();
-    items = data ?? [];
-    total = count ?? 0;
-  }
+  const { items, total, note } = !filters.category || categoryIds ? await searchEverything(await createClient(), filters, categoryIds) : { items: [], total: 0, note: "" };
 
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const pageHref = (p: number, sort: string = filters.sort) => {
@@ -89,7 +81,7 @@ async function Results({ searchParams }: Pick<PageProps<"/search">, "searchParam
       <FlameAdSlot slot="SEARCH_TOP" category={filters.category ?? undefined} region={filters.region ?? undefined} />
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm text-muted-foreground" aria-live="polite">
-          {t("search.count", { n: total })}
+          {t("search.count", { n: total.toLocaleString("en-PH") })}
         </p>
         <nav aria-label={t("filters.sort")} className="-mx-4 flex max-w-[100vw] items-center gap-1 overflow-x-auto px-4 text-sm [scrollbar-width:none] sm:mx-0 sm:px-0">
           <span className="hidden text-muted-foreground sm:inline">{t("filters.sort")}:</span>
@@ -106,6 +98,7 @@ async function Results({ searchParams }: Pick<PageProps<"/search">, "searchParam
         </nav>
       </div>
       <ListingGrid items={items} t={t} locale={locale} />
+      {items.some((l) => l.href) && <MapilesNote note={note} t={t} />}
       {total === 0 && (filters.q || filters.category || filters.region || filters.minPrice != null || filters.maxPrice != null || filters.sellerType || filters.verifiedOnly || filters.inStockOnly || filters.condition || filters.details.length > 0) && (
         <p className="text-center text-sm">
           <Link href="/search" className="font-semibold text-brand underline">{t("search.try_all")}</Link>

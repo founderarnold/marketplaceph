@@ -27,7 +27,12 @@ import { facts, majorOf, scopeOf, storeFieldsFor } from "@/lib/industries";
 import { getT } from "@/lib/i18n/server";
 import { imageUrl } from "@/lib/images";
 import { createClient, createPublicClient } from "@/lib/supabase/server";
-import { MapilesShelf } from "@/components/store/mapiles-properties";
+import { MapilesGuide } from "@/components/sell/mapiles-guide";
+import { MapilesShelf, showsOn } from "@/components/store/mapiles-properties";
+import { myStore } from "@/lib/mapiles-copy";
+import { loadMapilesList } from "@/lib/mapiles-list";
+import { readMapilesAsk } from "@/lib/mapiles-list-data";
+import { codeIn } from "@/lib/property-cards";
 import { FlameAdSlot } from "@/components/ads/flame-ad-slot";
 
 async function getStoreMeta(slug: string) {
@@ -77,11 +82,11 @@ async function Storefront({ params }: Pick<PageProps<"/store/[slug]">, "params">
 
   const { data: listings } = await supabase
     .from("listings")
-    .select(LISTING_CARD_SELECT)
+    .select(`${LISTING_CARD_SELECT}, description`)
     .eq("store_id", store.id)
     .eq("status", "active")
     .order("created_at", { ascending: false })
-    .overrideTypes<ListingCardData[], { merge: false }>();
+    .overrideTypes<(ListingCardData & { description: string | null })[], { merge: false }>();
 
   const [{ data: featured }, { trust, badges, flaggedAt }, reviews] = await Promise.all([
     supabase.rpc("store_has_tier", { p_store: store.id, p_min: FEATURE_MIN_RANK.featured }),
@@ -121,7 +126,15 @@ async function Storefront({ params }: Pick<PageProps<"/store/[slug]">, "params">
   const goneScopes = new Set(out.map((l) => scopeOf(kindOf(l))));
   const goneScope = goneScopes.size === 1 ? [...goneScopes][0] : "goods";
 
-  const mapiles = <Suspense fallback={null}><MapilesShelf ownerId={store.owner_id} slug={store.slug} owner={userId === store.owner_id} realEstate={scopeOf(store.industry) === "property"} t={t} /></Suspense>;
+  // An accredited Mapiles seller's properties from flameph.org. The seller also sees the next step here until everything is ready.
+  const owner = userId === store.owner_id, realEstate = scopeOf(store.industry) === "property";
+  const answer = await loadMapilesList(store.owner_id, readMapilesAsk({})), shows = showsOn(answer.list, realEstate);
+  const mapiles = (
+    <>
+      {shows && <MapilesShelf list={answer.list!} slug={store.slug} owner={owner} skip={all.flatMap((l) => codeIn(l.description) ?? [])} t={t} />}
+      {owner && realEstate && <MapilesGuide store={await myStore(supabase, store.owner_id)} answer={answer} from={`/store/${store.slug}`} t={t} />}
+    </>
+  );
 
   return (
     <div className="space-y-6">
@@ -221,12 +234,12 @@ async function Storefront({ params }: Pick<PageProps<"/store/[slug]">, "params">
 
       {/* An approved Mapiles partner's list from flameph.org, first when the store has nothing of its own yet. */}
       {inStock.length === 0 && mapiles}
-      {shelves.map((shelf) => (
+      {(inStock.length > 0 || !shows) && shelves.map((shelf) => (
         <section key={shelf.key} aria-labelledby={`shelf-${shelf.key}`} data-shelf={shelf.key}>
           <h2 id={`shelf-${shelf.key}`} className="mb-3 text-lg font-bold text-brand-dark">
             {shelf.title} ({shelf.items.length})
           </h2>
-          <ListingGrid items={shelf.items} t={t} locale={locale} />
+          {shelf.items.length ? <ListingGrid items={shelf.items} t={t} locale={locale} /> : <p className="rounded-2xl bg-muted p-8 text-center text-muted-foreground">{t("store.empty")}</p>}
         </section>
       ))}
 

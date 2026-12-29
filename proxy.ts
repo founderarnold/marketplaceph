@@ -7,7 +7,7 @@ import { SHARE_COOKIE, SHARE_COOKIE_DAYS, isShareLink } from "@/lib/share-earn";
 // Routes that need a signed-in user. (Real authorization is enforced by RLS and in server code;
 // this is only an optimistic redirect.)
 // "/sell" itself is the public seller hub; everything under it needs an account.
-const PROTECTED = ["/sell/new", "/sell/edit", "/sell/property", "/sell/verify", "/sell/tools", "/sell/website", "/my", "/messages", "/favorites", "/account", "/admin", "/orders", "/notifications", "/cart", "/checkout", "/business", "/export",
+const PROTECTED = ["/sell/new", "/sell/edit", "/sell/property", "/sell/mapiles", "/sell/verify", "/sell/tools", "/sell/website", "/my", "/messages", "/favorites", "/account", "/admin", "/orders", "/notifications", "/cart", "/checkout", "/business", "/export",
   "/jobs/profile", "/jobs/applications", "/jobs/post", "/jobs/employer", "/jobs/messages", "/updates", "/looking-for/new", "/delivery/new", "/delivery/register"];
 
 export async function proxy(request: NextRequest) {

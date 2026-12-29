@@ -13,12 +13,14 @@ import { CATEGORY_TABS, buildTree, nameOf } from "@/lib/categories";
 import { getCategories, getFeaturedStores, getFeaturedUsers, getLatestListings, getOpenRequests } from "@/lib/data";
 import { RequestCard } from "@/components/requests/request-card";
 import { FeaturedMembers } from "@/components/home/featured-members";
+import { MAJOR } from "@/lib/flame-property-draft";
 import { imageUrl } from "@/lib/images";
 import { getT } from "@/lib/i18n/server";
 import { createClient } from "@/lib/supabase/server";
 import { FlameAdSlot } from "@/components/ads/flame-ad-slot";
 import { BusinessHome, parseFeed } from "@/components/home/business-home";
 import { EcosystemTop } from "@/components/home/ecosystem-top";
+import { HomesRow } from "@/components/home/homes-row";
 import { SiteGuide } from "@/components/home/site-guide";
 
 // Soft tile backgrounds for the category cards, cycled so neighbouring tiles differ.
@@ -38,7 +40,7 @@ async function HomeContent() {
   const signedIn = !!auth?.claims;
   const majors = buildTree(categories);
   const productMajors = majors.filter((m) => m.tab === "products");
-  const popular = productMajors.slice(0, 5).map((m) => ({ href: `/search?category=${m.slug}`, label: nameOf(m, locale) }));
+  const popular = [...majors.filter((m) => m.slug === MAJOR), ...productMajors.slice(0, 5)].map((m) => ({ href: `/search?category=${m.slug}`, label: nameOf(m, locale) }));
 
   return (
     <div className="space-y-8">
@@ -221,6 +223,9 @@ async function HomeContent() {
           { kind: "buyer", users: featuredUsers[3], more: "/search" },
         ]}
       />
+
+      {/* ── 4b. Homes, lots and business spaces from flameph.org (owner, 29 Dec 2026) ── */}
+      <Suspense fallback={null}><HomesRow /></Suspense>
 
       {/* ── 5. Latest listings (uniform square photos) ── */}
       <section aria-labelledby="latest">
